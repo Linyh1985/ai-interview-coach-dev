@@ -6,8 +6,8 @@
 
 - **账号与落库**：注册、密码登录、微信静默登录（开发环境 mock openid），JWT 鉴权、密码加密；账号、简历、面试场次、问答记录与评估报告存入 SQLite，服务重启后历史不丢失。
 - **向量检索选题**：简历与题库分别向量化，存入内存向量库按余弦相似度 Top-K 检索；题目按技术开发 / 销售商务 / 新媒体运营 / 通用行为分组，先按岗位方向召回匹配题、再叠加通用行为题，并按技术 / 项目 / 行为题型配额选题。向量层优先调用外部向量模型（OpenAI 兼容 `/embeddings`），不可用时回退本地「哈希 + 近义词归一」向量。
-- **多轮状态机对话**：以 `sessionId` 维护会话状态机；命中追问触发词时就地追问；回答未达到实质展开标准（字数不足或未命中实质关键词）时先温和引导一次，再推进到下一题。追问话术可由外部大模型 API 结合简历与多轮上下文生成；模型可在规则护栏内调用有限后端工具（读取历史画像、检索本场候选题）作为接地素材，未调用或工具不可用时回退纯文本与既有规则话术。
-- **四维能力评估**：结合 STAR 结构、数字指标、岗位关键词、追问次数与作答长度（字数仅作轻微贡献并封顶）等行为特征，生成「逻辑表达 / 专业度 / 项目深度 / 抗压能力」评分，配 ECharts 雷达图、弱点分析与针对性练习计划；报告点评与改进建议可由模型结合本场回答生成。
+- **多轮状态机对话**：以 `sessionId` 维护会话状态机；命中追问触发词时就地追问；回答未达到实质展开标准（字数不足或未命中实质关键词）时先温和引导一次，再推进到下一题。追问话术由外部大模型 API 结合简历与多轮上下文生成；模型可在规则护栏内调用有限后端工具（读取历史画像、检索本场候选题）作为接地素材，未调用或工具不可用时回退纯文本与既有规则话术。
+- **四维能力评估**：结合 STAR 结构、数字指标、岗位关键词、追问次数与作答长度（字数仅作轻微贡献并封顶）等行为特征，生成「逻辑表达 / 专业度 / 项目深度 / 抗压能力」评分，配 ECharts 雷达图、弱点分析与针对性练习计划；报告点评与改进建议由模型结合本场回答生成。
 - **跨场次长期记忆**：沉淀用户反复偏弱的维度、高频缺失关键词与历史岗位；下次面试据此对相关题型加权选题，报告自动与上一场各维度分数对比，标出进步与待加强项。
 - **简历解析与岗位推荐**：支持文本简历与中文 PDF 上传抽取；后端按「直接命中 + 语义关联加权」双轨制推荐岗位，可一键用推荐岗位开始面试。
 - **降级兜底**：简历为空、检索无结果或流程抛错时自动降级到默认题库，保证面试流程一定能走完。
@@ -34,34 +34,35 @@
 .
 ├── shop-server/                  # 后端 Node.js + Express
 │   ├── server.js                 # 服务入口 + 全部 API 接口
-│   ├── config.js                 # 环境变量配置（对话 / 向量模型分段）
+│   ├── config.js                  # 环境变量配置（对话 / 向量模型分段）
 │   ├── db.js                     # sql.js SQLite 初始化与落盘
-│   ├── authService.js            # 注册、登录、微信登录、资料查询
-│   ├── authMiddleware.js         # JWT 鉴权中间件
+│   ├── authService.js             # 注册、登录、微信登录、资料查询
+│   ├── authMiddleware.js          # JWT 鉴权中间件
 │   ├── sessionService.js         # 简历 / 场次 / 问答 / 报告落库
 │   ├── profileService.js         # 跨场次长期画像：薄弱维度 / 缺失关键词 / 历史分数聚合
-│   ├── interviewData.js          # 题库模板与动态追问剧本
+│   ├── interviewData.js            # 题库模板与动态追问剧本
 │   ├── resumeParser.js            # 简历解析：技能词典匹配 → 岗位画像
+│   ├── semanticMatch.js          # 关键词字面优先 + 语义相似度兜底匹配
 │   ├── embedding.js               # 本地哈希向量（降级兜底）
 │   ├── vectorStore.js             # 内存向量库：余弦相似度 Top-K
 │   ├── embeddingClient.js         # 外部向量模型封装（失败回退本地向量）
-│   ├── llmClient.js               # 对话模型封装：纯文本文案生成 + 护栏内工具调用闭环（失败回退规则话术）
-│   ├── toolRegistry.js             # 工具注册表：画像读取 / 候选题检索（schema + 执行函数）
+│   ├── llmClient.js               # 对话模型封装：文案生成 + 护栏内工具调用闭环（失败回退规则话术）
+│   ├── toolRegistry.js            # 工具注册表：画像读取 / 候选题检索（schema + 执行函数）
 │   ├── llmPrompts.js              # 追问 / 点评 / 建议场景提示词模板
 │   └── pdfResumeParser.js         # 后端 PDF 文本抽取
 │
 ├── vite-project/                  # H5 前端（Vue 3 + Vant）
 │   ├── src/
 │   │   ├── router/                # 路由：/login、/、/upload、/ai、/report、/history
-│   │   ├── utils/                # Axios 封装、登录态存取
-│   │   └── views/                # Home / ResumeUpload / AiChat / Report / History / Login
+│   │   ├── utils/                 # Axios 封装、登录态存取
+│   │   └── views/                 # Home / ResumeUpload / AiChat / Report / History / Login
 │   ├── .env.development / .env.production
-│   ├── vite.config.js            # 端口 5173 + /api 代理到 3000
+│   ├── vite.config.js             # 端口 5173 + /api 代理到 3000
 │   └── package.json
 │
 ├── mini-program/                  # 微信小程序（uni-app Vue3）
-│   ├── src/pages/                # login / home / upload / ai / report / history
-│   ├── src/utils/                # request / api / auth / config
+│   ├── src/pages/                 # login / home / upload / ai / report / history
+│   ├── src/utils/                 # request / api / auth / config
 │   ├── vite.config.js
 │   └── package.json
 │
@@ -103,7 +104,7 @@ npm install
 npm run dev:mp-weixin
 ```
 
-在微信开发者工具导入 `mini-program/dist/dev/mp-weixin` 目录；本地联调在「详情 → 本地设置」勾选「不校验合法域名 / web-view / TLS / HTTPS」。本地后端地址只有本机能访问，真机与上线前需替换为公网 HTTPS 域名。
+在微信开发者工具导入 `mini-program/dist/dev/mp-weixin` 目录；本地联调在「详情 → 本地设置」勾选「不校验合法域名 / web-view / TLS / HTTPS」。
 
 ## 🔌 接口清单
 
@@ -123,38 +124,24 @@ npm run dev:mp-weixin
 | POST | `/api/match-jobs` | 岗位推荐 |
 | POST | `/api/resume/parse-pdf` | 上传 PDF 简历并抽取文本 |
 
-## ⚙️ 环境变量与密钥
+## 🔐 密钥与安全
 
 - 复制 `shop-server/.env.example` 为 `shop-server/.env` 后填写；`.env` 已被 `.gitignore` 排除，**不提交 Git、不进前端**。
 - 对话模型与向量模型可分别配置 `baseUrl / apiKey / model`；未单独配置向量配置时复用对话模型配置。
 - Key 由本人申请，仅保存在后端环境变量；日志与状态自检不打印明文 Key。
-- `NODE_ENV=production` 时必须显式配置 `JWT_SECRET`，否则后端拒绝启动；生产跨域由 `CORS_ORIGIN`（逗号分隔白名单）控制，未配置则不允许跨域。登录 / 注册 / 微信登录接口按 IP 限流（1 分钟 10 次），超限返回 429。
+- 登录 / 注册 / 微信登录接口按 IP 限流（1 分钟 10 次），超限返回 429。
 
-## 🧪 测试与探测脚本
+## 🧪 自测脚本
 
 | 脚本 | 用途 |
 | :--- | :--- |
 | `scripts/smoke_chat.js` | 主链路冒烟：注册 → 选题 → 开场 → 多轮作答 → 报告 → 跨用户 404 |
 | `scripts/regression.js` | 后端全链路命令行回归 |
-| `scripts/test_cn_pdf.js` | 中文样例 PDF 上传抽取复验 |
-| `scripts/verify_lm.js` | 对话模型骨架与规则主流程验证 |
-| `scripts/verify_lm_live.js` | 对话模型直连实测 |
-| `scripts/verify_lm_wrap.js` | 封装层三场景真实调用实测 |
-| `scripts/verify_embed_live.js` | 向量模型直连探测：维度、同类 / 异类余弦 |
 | `scripts/verify_memory.js` | 跨场次记忆验证：同账号两场，核对第二场报告的历史对比与差值 |
 | `scripts/probe_tools.js` | 工具调用协议连通性实测：tool_calls 返回、参数合法性、寒暄不滥调、回填继续输出 |
-| `scripts/probe_agent_loop.js` | 后端工具闭环验证：工具函数单测 + 真实会话观察 llmTools 调用情况 |
+| `scripts/probe_agent_loop.js` | 后端工具闭环验证：工具函数单测 + 真实会话观察工具调用情况 |
 
 跑脚本前先启动后端（除向量直连探测外均依赖 `http://127.0.0.1:3000`）。
-
-## 📌 实现边界与可扩展方向
-
-- 题目选取、流程推进、四维评分仍由规则引擎与检索结果决定；外部模型承担文案生成（追问、点评、建议），并可在护栏内调用有限工具取接地素材，不参与自主决策。
-- 模型任一调用失败（未配置 Key、超时、限流、报错、结构不符、工具执行失败）都回退规则模板；向量模型不可用时回退本地哈希向量。
-- 已实现规则版跨场次记忆：画像聚合反复偏弱的维度与高频缺失关键词，用于下次选题加权；报告自动与上一场各维度分数对比，标出进步与待加强项。
-- 已落地最小工具调用：模型可读取历史画像、检索本场候选题；仍未实现模型自主规划、多工具编排闭环与深度反思迭代。
-- 待扩展方向：模型自主规划下一步动作、多工具编排闭环、深度反思迭代、语音转文字（ASR）、公网部署（备案域名、HTTPS、小程序合法域名、数据库备份）。
-
 
 ## 📄 License
 
