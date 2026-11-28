@@ -13,7 +13,7 @@ function request(method, url, data = {}, auth = true) {
       method,
       data,
       header,
-      timeout: 15000,
+      timeout: 30000,
       success: (res) => {
         const status = res.statusCode
         const body = res.data || {}

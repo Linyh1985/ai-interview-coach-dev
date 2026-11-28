@@ -3,34 +3,36 @@ const jwt = require('jsonwebtoken')
 const { getDb } = require('./db')
 const config = require('./config')
 
+// 返回 { user, reason }：reason 区分「缺少凭证」与「凭证失效/过期」
 function loadUser(req) {
   const header = req.headers.authorization || ''
   const token = header.startsWith('Bearer ') ? header.slice(7) : null
-  if (!token) return null
+  if (!token) return { user: null, reason: 'missing' }
   try {
     const payload = jwt.verify(token, config.jwtSecret)
     const db = getDb()
     const user = db
       .prepare('SELECT id, username, nickname, avatar, role, status FROM users WHERE id = ?')
       .get(payload.uid)
-    if (!user || user.status === 0) return null
-    return user
+    if (!user || user.status === 0) return { user: null, reason: 'invalid' }
+    return { user }
   } catch (e) {
-    return null
+    return { user: null, reason: 'invalid' }
   }
 }
 
 function authRequired(req, res, next) {
-  const user = loadUser(req)
+  const { user, reason } = loadUser(req)
   if (!user) {
-    return res.status(401).json({ message: '登录已过期，请重新登录' })
+    const message = reason === 'missing' ? '请先登录' : '登录已过期，请重新登录'
+    return res.status(401).json({ message })
   }
   req.user = user
   next()
 }
 
 function authOptional(req, res, next) {
-  req.user = loadUser(req)
+  req.user = loadUser(req).user
   next()
 }
 

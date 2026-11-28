@@ -18,11 +18,44 @@ const { InMemoryVectorStore } = require('./vectorStore.js')
 const { upload, extractPdfText } = require('./pdfResumeParser')
 const llmClient = require('./llmClient')
 const embeddingClient = require('./embeddingClient')
+const semanticMatch = require('./semanticMatch')
 const toolRegistry = require('./toolRegistry')
 
 const app = express()
-app.use(cors())
+
+// CORS：开发环境放开；生产环境按 CORS_ORIGIN 白名单（逗号分隔），未配置则不允许跨域
+const corsOrigin = config.isProd
+  ? process.env.CORS_ORIGIN
+    ? process.env.CORS_ORIGIN.split(',').map((s) => s.trim())
+    : false
+  : true
+app.use(cors({ origin: corsOrigin }))
 app.use(express.json())
+
+// 轻量内存限流：按 IP 计数，窗口内超阈值返回 429（不引外部依赖，适合当前规模）
+const rateHits = new Map()
+function rateLimit({ windowMs, max, message }) {
+  return (req, res, next) => {
+    const now = Date.now()
+    const ip = req.ip || (req.socket && req.socket.remoteAddress) || 'unknown'
+    const entry = rateHits.get(ip)
+    if (!entry || now > entry.resetAt) {
+      rateHits.set(ip, { count: 1, resetAt: now + windowMs })
+      return next()
+    }
+    entry.count += 1
+    if (entry.count > max) {
+      return res.status(429).json({ message })
+    }
+    next()
+  }
+}
+// 登录/注册/微信静默登录：1 分钟内最多 10 次，缓解暴力破解与刷注册
+const authLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  max: 10,
+  message: '操作过于频繁，请稍后再试',
+})
 
 // ======================================================================
 // RAG 架构说明（检索 → 生成）
@@ -58,13 +91,14 @@ const hitAny = (text, keywords = []) => keywords.some((k) => text.includes(k))
 // 最低回答字数：短于该值视为未展开，先走追问引导，不直接判答完
 const MIN_ANSWER_LEN = 12
 
-// 实质回答判定：字数达标 且 命中实质关键词（mustKeywords）；未配实质词时回退宽松关键词
-const isSubstantive = (text, question) => {
+// 实质回答判定：字数达标 且 命中实质关键词（mustKeywords）；未配实质词时回退宽松关键词。
+// 关键词命中字面优先，字面未命中再用向量相似度兜底；向量不可用时退回纯字面。
+const isSubstantive = async (text, question) => {
   if (text.length < MIN_ANSWER_LEN) return false
   const must = question.mustKeywords && question.mustKeywords.length
     ? question.mustKeywords
     : question.keywords
-  return hitAny(text, must)
+  return semanticMatch.semanticHitAny(text, must)
 }
 
 // RAG 检索：简历向量 vs 题库向量，返回配额选题 + 全量命中明细
@@ -117,7 +151,7 @@ const retrieveTopK = async (resume, profile, bank, weakDimensions = {}) => {
 // ======================================================================
 // 认证接口（公开）
 // ======================================================================
-app.post('/api/auth/register', (req, res) => {
+app.post('/api/auth/register', authLimiter, (req, res) => {
   try {
     const { username, password, nickname } = req.body || {}
     const result = authService.register(username, password, nickname)
@@ -127,7 +161,7 @@ app.post('/api/auth/register', (req, res) => {
   }
 })
 
-app.post('/api/auth/login', (req, res) => {
+app.post('/api/auth/login', authLimiter, (req, res) => {
   try {
     const { username, password } = req.body || {}
     const result = authService.login(username, password)
@@ -138,7 +172,7 @@ app.post('/api/auth/login', (req, res) => {
 })
 
 // 小程序静默登录：前端 wx.login 拿 code 换 openid，查/建用户后签发自有 JWT
-app.post('/api/auth/wechat-login', async (req, res) => {
+app.post('/api/auth/wechat-login', authLimiter, async (req, res) => {
   try {
     const { code, nickname, avatar } = req.body || {}
     if (!code) throw new Error('缺少微信登录 code')
@@ -259,7 +293,10 @@ app.post('/api/interview/start', authRequired, async (req, res) => {
 app.post('/api/chat', authRequired, async (req, res) => {
   const userId = req.user.id
   const { sessionId, message } = req.body || {}
-  const session = sessionService.getSession(sessionId, userId)
+  if (typeof sessionId !== 'string' || !sessionId.trim()) {
+    return res.status(400).json({ message: '缺少 sessionId' })
+  }
+  const session = sessionService.getSession(sessionId.trim(), userId)
 
   // Lv2 接入说明：
   // 选题、是否推进、评分依据仍由规则引擎 + 检索决定；仅在规则判定为「追问」时，
@@ -272,6 +309,9 @@ app.post('/api/chat', authRequired, async (req, res) => {
   }
 
   const text = typeof message === 'string' ? message.trim() : ''
+  if (!text) {
+    return res.status(400).json({ message: '回答内容不能为空' })
+  }
   const state = session.state
   const current = session.bank[state.index]
 
@@ -283,9 +323,7 @@ app.post('/api/chat', authRequired, async (req, res) => {
   let usedLlm = false
   let usedTools = []
 
-  if (!text) {
-    state.finished = true
-  } else if (state.finished) {
+  if (state.finished) {
     reply = END_TEXT
   } else if (state.index === -1) {
     // 开场：抛出第一题
@@ -355,7 +393,7 @@ app.post('/api/chat', authRequired, async (req, res) => {
       type = '追问'
       stage = `${current.type}追问`
       isFollowUp = 1
-    } else if (isSubstantive(text, current)) {
+    } else if (await isSubstantive(text, current)) {
       if (state.index + 1 < session.bank.length) {
         state.index += 1
         const next = session.bank[state.index]
@@ -446,25 +484,31 @@ const DIMENSION_META = {
   },
 }
 
-const buildReport = (session, previousScores) => {
+const buildReport = async (session, previousScores) => {
   const state = session.state
-  const answers = state.answers || []
-  const all = answers.join('')
-  const avgLength = all.length / Math.max(answers.length, 1)
+  // 去重：完全重复的回答只计一次，避免重复内容重复加分
+  const uniqueAnswers = [...new Set((state.answers || []).map((a) => (a || '').trim()))].filter(Boolean)
+  const all = uniqueAnswers.join('')
+  const avgLength = all.length / Math.max(uniqueAnswers.length, 1)
   const starHits = ['STAR', '情境', '任务', '行动', '结果'].filter((w) =>
     all.includes(w),
   ).length
-  const numberHits = (all.match(/\d+/g) || []).length
+  // 数字按“不同数字”去重计数并封顶，避免重复数字反复累加把分数顶到上限
+  const uniqueNumbers = [...new Set(all.match(/\d+/g) || [])]
+  const numberHits = Math.min(uniqueNumbers.length, 6)
   const profileKeywords = (state.profile && state.profile.keywords) || []
-  const keywordHits = profileKeywords.filter((k) => all.includes(k)).length
-  // 本场回答未覆盖到的岗位关键词，沉淀进长期画像供下次选题侧重
-  const missingKeywords = profileKeywords.filter((k) => !all.includes(k))
-  const followCount = Object.keys(state.followed || {}).length
+  // 岗位关键词命中：字面优先，字面未命中再用语义相似度兜底；未命中项沉淀进长期画像
+  const hitKeywords = await semanticMatch.matchedKeywords(all, profileKeywords)
+  const keywordHits = hitKeywords.length
+  const missingKeywords = profileKeywords.filter((k) => !hitKeywords.includes(k))
+  // 被追问无论触发式（followed）还是引导式（probed），都计入抗压/深度
+  const followCount =
+    Object.keys(state.followed || {}).length + Object.keys(state.probed || {}).length
   const answeredCount = Object.keys(state.answeredSet || {}).length
 
   // 字数只做轻微贡献并封顶，避免"话多但空"得高分；权重向 STAR 结构、数字指标、岗位关键词倾斜
   const lenBonus = Math.min(avgLength, 120) / 10
-  const answerCount = Math.min(answers.length, 6)
+  const answerCount = Math.min(uniqueAnswers.length, 6)
   const scores = [
     { name: '逻辑表达', score: clampScore(54 + starHits * 6 + lenBonus) },
     { name: '专业度', score: clampScore(54 + keywordHits * 6 + answerCount * 2) },
@@ -508,7 +552,7 @@ const buildReport = (session, previousScores) => {
       : ''
   const summary = `本次模拟面试共回答 ${answeredCount} / ${session.bank.length} 道题，题目由简历向量检索生成${
     session.degraded ? '（已降级为默认题库）' : ''
-  }${followCount ? `，其中触发 ${followCount} 次追问` : ''}。${progressNote}建议优先补齐「${sorted[0].name}」短板。`
+  }${followCount ? `，其中被追问 ${followCount} 次` : ''}。${progressNote}建议优先补齐「${sorted[0].name}」短板。`
 
   return {
     position: (state.profile && state.profile.position) || '',
@@ -528,13 +572,37 @@ const buildReport = (session, previousScores) => {
 
 app.post('/api/report', authRequired, async (req, res) => {
   const { sessionId } = req.body || {}
-  const session = sessionService.getSession(sessionId, req.user.id)
+  if (typeof sessionId !== 'string' || !sessionId.trim()) {
+    return res.status(400).json({ message: '缺少 sessionId' })
+  }
+  const session = sessionService.getSession(sessionId.trim(), req.user.id)
   if (!session) {
     return res.status(404).json({ message: '未找到面试记录，请先完成一次模拟面试' })
   }
+  // 未完成场次不出报告：不落库、不写长期画像，避免污染跨场次对比基线
+  if (!session.state || !session.state.finished) {
+    return res.status(409).json({ message: '面试尚未完成，无法生成评估报告' })
+  }
+  // 幂等：已生成过报告则直接返回缓存，不重复调用模型、不重复计入画像场次
+  if (Array.isArray(session.scores) && session.scores.length) {
+    return res.json({
+      position: session.position,
+      total: session.bank.length,
+      answered: Object.keys(session.state.answeredSet || {}).length,
+      finished: true,
+      degraded: !!session.degraded,
+      retrieved: session.retrieved,
+      scores: session.scores,
+      weaknesses: session.weaknesses || [],
+      plan: session.plan || [],
+      missingKeywords: [],
+      comparison: session.comparison || null,
+      summary: session.summary || '',
+    })
+  }
   // 读取长期画像中的上一场分数，用于跨场次复盘对比；首场无历史则为 null
   const memory = profileService.getProfile(req.user.id)
-  const report = buildReport(session, memory.lastScores)
+  const report = await buildReport(session, memory.lastScores)
 
   // Lv2：模型结合实际回答生成弱点说明与改进建议；评分仍由规则计算。
   // 任一模型调用失败（未配置/超时/限流/报错）保留规则模板文案，不影响报告生成。
@@ -546,26 +614,33 @@ app.post('/api/report', authRequired, async (req, res) => {
 
     await Promise.all(
       report.weaknesses.map(async (w) => {
-        const comment = await llmClient.generateReply({
+        const parsed = await llmClient.generateStructuredReply({
           profile,
           scene: 'comment',
-          question: `评估维度：${w.name}；目标岗位：${position}。请结合候选人本场回答点评该维度的不足。`,
+          question: `评估维度：${w.name}；目标岗位：${position}。请结合候选人本场回答点评。`,
           userAnswer: answersText,
           history: recent,
         })
-        if (comment) w.detail = comment
+        // 解析出可取之处与不足才覆盖模板；任一缺失或解析失败保留规则模板文案
+        if (parsed && (parsed.good || parsed.weak)) {
+          const good = String(parsed.good || '').trim()
+          const weak = String(parsed.weak || '').trim()
+          w.detail = [good && `可取：${good}`, weak && `不足：${weak}`].filter(Boolean).join('；')
+        }
       }),
     )
     await Promise.all(
       report.plan.map(async (p) => {
-        const suggestion = await llmClient.generateReply({
+        const parsed = await llmClient.generateStructuredReply({
           profile,
           scene: 'suggestion',
           question: `针对「${p.name}」短板，结合目标岗位：${position}，给一条可落地的改进建议。`,
           userAnswer: answersText,
           history: recent,
         })
-        if (suggestion) p.detail = suggestion
+        if (parsed && parsed.action && String(parsed.action).trim()) {
+          p.detail = String(parsed.action).trim()
+        }
       }),
     )
   } catch (e) {
@@ -582,11 +657,14 @@ app.post('/api/report', authRequired, async (req, res) => {
   res.json(report)
 })
 
-// 重置会话（删除该场记录）
+// 重置会话（删除该场记录及其关联简历，避免残留孤立简历行）
 app.post('/api/reset', authRequired, (req, res) => {
   const { sessionId } = req.body || {}
   if (sessionId) {
     const db = require('./db').getDb()
+    const session = db
+      .prepare('SELECT resume_id FROM interview_sessions WHERE session_id=? AND user_id=?')
+      .get(sessionId, req.user.id)
     db.prepare('DELETE FROM interview_messages WHERE session_id=? AND user_id=?').run(
       sessionId,
       req.user.id,
@@ -595,13 +673,21 @@ app.post('/api/reset', authRequired, (req, res) => {
       sessionId,
       req.user.id,
     )
+    if (session && session.resume_id != null) {
+      db.prepare('DELETE FROM resumes WHERE id=? AND user_id=?').run(
+        session.resume_id,
+        req.user.id,
+      )
+    }
   }
   res.json({ ok: true })
 })
 
 // 历史场次列表 / 单场明细
 app.get('/api/sessions', authRequired, (req, res) => {
-  res.json({ sessions: sessionService.listSessions(req.user.id) })
+  const { limit, offset } = req.query
+  const result = sessionService.listSessions(req.user.id, { limit, offset })
+  res.json({ sessions: result.list, total: result.total })
 })
 
 app.get('/api/sessions/:sid', authRequired, (req, res) => {
@@ -741,6 +827,20 @@ app.post('/api/resume/parse-pdf', authRequired, (req, res) => {
     } catch (e) {
       res.status(400).json({ message: e.message || 'PDF 解析失败，请改用粘贴简历' })
     }
+  })
+})
+
+// ======================================================================
+// 统一错误处理：解析失败/异常一律返回 JSON，不向前端泄露堆栈与服务器绝对路径
+// ======================================================================
+app.use((err, req, res, next) => {
+  if (err && err.type === 'entity.parse.failed') {
+    return res.status(400).json({ message: '请求体不是合法的 JSON' })
+  }
+  console.error('[Error]', err && err.message)
+  const status = err.status || err.statusCode || 500
+  res.status(status).json({
+    message: status === 500 ? '服务器内部错误，请稍后重试' : err.message,
   })
 })
 

@@ -4,7 +4,7 @@ import { getToken, logout } from './auth'
 // 统一的后端请求实例，/api 由 Vite 代理到 3000 端口
 const aiRequest = axios.create({
   baseURL: '/api',
-  timeout: 10000,
+  timeout: 60000,
   headers: { 'Content-Type': 'application/json' },
 })
 

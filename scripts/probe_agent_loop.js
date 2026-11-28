@@ -59,20 +59,18 @@ async function testHttpLoop() {
 
   await call('POST', '/chat', { token, body: { sessionId: sid, message: '请出题' } })
 
-  const answers = [
-    '我在项目里用 Vue 写列表组件，通过 Axios 调后端接口拿数据，用 v-for 渲染，加了 loading 和空状态处理。',
-    '项目里我负责组件拆分和接口对接，遇到接口报错先看状态码，数据为空时给了默认占位，和队友配合按时上线。',
-    '我会用 JavaScript 做边界判断，注意了异常处理，结果按时交付。',
-  ]
+  // 覆盖各类题目的实质关键词，保证每题都能判定为实质回答并推进到收尾
+  const universalAnswer = '我在课程项目和实践经历里负责前端开发，做过列表组件，运用 Vue、JavaScript 完成功能；这个岗位和我的发展方向匹配，也是我感兴趣的方向，原因是能把所学落地。我的优势是学习能力和执行，能力上还在持续改进。遇到问题我会先排查报错、定位原因，再对比方案尝试解决。入职上手我会按学习计划先看文档、再动手实践，安排好优先级。用 STAR 讲，情境是课程项目，任务是做组件，行动是拆分工序、调用接口，结果是按时上线并有数据支撑。面对压力和被拒绝我能接受并调整心态应对。我的规划是持续成长、达成目标、有所收获。想了解团队节奏和培训晋升方面的问题。'
   const toolCallsSeen = []
   let finished = false
-  for (const a of answers) {
-    if (finished) break
-    const c = await call('POST', '/chat', { token, body: { sessionId: sid, message: a } })
+  let rounds = 0
+  while (!finished && rounds < 12) {
+    const c = await call('POST', '/chat', { token, body: { sessionId: sid, message: universalAnswer } })
     ok(c.status === 200 && typeof c.data.reply === 'string', '作答返回 200 且 reply 为文本')
     ok(Array.isArray(c.data.llmTools), 'llmTools 字段为数组')
     ;(c.data.llmTools || []).forEach((t) => toolCallsSeen.push(t))
     finished = Boolean(c.data.finished)
+    rounds++
   }
 
   const rep = await call('POST', '/report', { token, body: { sessionId: sid } })

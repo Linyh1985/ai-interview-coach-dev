@@ -1,8 +1,15 @@
 // 后端配置：敏感项全部走环境变量，缺省值仅用于本地开发
 const path = require('path')
+const isProd = process.env.NODE_ENV === 'production'
+const jwtSecret = process.env.JWT_SECRET
+// 生产环境必须显式配置 JWT_SECRET，避免用硬编码兜底导致 token 可被伪造
+if (isProd && !jwtSecret) {
+  throw new Error('生产环境必须通过环境变量配置 JWT_SECRET')
+}
 module.exports = {
+  isProd,
   port: process.env.PORT || 3000,
-  jwtSecret: process.env.JWT_SECRET || 'interview-coach-dev-secret-2026-change-in-prod',
+  jwtSecret: jwtSecret || 'interview-coach-dev-secret-2026-change-in-prod',
   jwtExpire: process.env.JWT_EXPIRE || '7d',
   // 数据库文件路径：DB_PATH 环境变量优先；缺省落到后端目录上一级的 data/interview.db
   dbPath: process.env.DB_PATH || path.resolve(__dirname, '../data/interview.db'),

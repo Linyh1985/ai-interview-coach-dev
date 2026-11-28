@@ -21,19 +21,26 @@ const report = ref(null)
 const loading = ref(true)
 const errorText = ref('')
 
-// 历史明细里没有 total/answered，用问答记录推导
+// 历史回看：优先用后端返回的 total/answered 口径；缺失时再按问答记录推导，排除追问消息
 const buildHistoryReport = (detail) => {
   const messages = detail.messages || []
-  const answers = messages.filter((m) => m.role === 'user').length
-  const questions = messages.filter((m) => m.role === 'ai').length
+  const answered =
+    detail.answered != null
+      ? detail.answered
+      : messages.filter((m) => m.role === 'user').length
+  const total =
+    detail.total != null
+      ? detail.total
+      : Math.max(messages.filter((m) => m.role === 'ai' && !m.isFollowUp).length, answered)
   return {
     position: detail.position || '本场面试',
     summary: detail.summary || '本场面试暂未生成总结。',
     scores: Array.isArray(detail.scores) ? detail.scores : [],
     weaknesses: detail.weaknesses || [],
     plan: detail.plan || [],
-    answered: answers,
-    total: questions || answers,
+    comparison: detail.comparison || null,
+    answered,
+    total,
     finished: !!detail.finished,
     messages,
   }

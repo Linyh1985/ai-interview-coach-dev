@@ -55,6 +55,7 @@ function getSession(sid, userId) {
     scores: parseJson(row.scores_json, null),
     weaknesses: parseJson(row.weaknesses_json, []),
     plan: parseJson(row.plan_json, []),
+    comparison: parseJson(row.comparison_json, null),
   }
 }
 
@@ -92,36 +93,46 @@ function saveReport(sid, report) {
   const db = getDb()
   db.prepare(
     `UPDATE interview_sessions
-       SET scores_json=?, weaknesses_json=?, plan_json=?, summary=?, finished=?, finished_at=datetime('now','localtime')
+       SET scores_json=?, weaknesses_json=?, plan_json=?, summary=?, comparison_json=?, finished=?,
+           finished_at = CASE WHEN ? = 1 THEN datetime('now','localtime') ELSE finished_at END
      WHERE session_id=?`,
   ).run(
     JSON.stringify(report.scores || []),
     JSON.stringify(report.weaknesses || []),
     JSON.stringify(report.plan || []),
     report.summary || '',
+    JSON.stringify(report.comparison || null),
+    report.finished ? 1 : 0,
     report.finished ? 1 : 0,
     sid,
   )
 }
 
-// 历史场次列表（当前用户，倒序）
-function listSessions(userId) {  const db = getDb()
+// 历史场次列表（当前用户，倒序；支持分页，默认 20 条，上限 50）
+function listSessions(userId, { limit = 20, offset = 0 } = {}) {
+  const db = getDb()
+  const safeLimit = Math.min(Math.max(Number(limit) || 20, 1), 50)
+  const safeOffset = Math.max(Number(offset) || 0, 0)
+  const total = db.prepare('SELECT COUNT(*) AS n FROM interview_sessions WHERE user_id=?').get(userId).n
   const rows = db
     .prepare(
       `SELECT session_id, position, degraded, finished, summary, scores_json, created_at, finished_at
-       FROM interview_sessions WHERE user_id=? ORDER BY id DESC LIMIT 50`,
+       FROM interview_sessions WHERE user_id=? ORDER BY id DESC LIMIT ? OFFSET ?`,
     )
-    .all(userId)
-  return rows.map((r) => ({
-    sessionId: r.session_id,
-    position: r.position,
-    degraded: !!r.degraded,
-    finished: !!r.finished,
-    summary: r.summary,
-    scores: parseJson(r.scores_json, null),
-    createdAt: r.created_at,
-    finishedAt: r.finished_at,
-  }))
+    .all(userId, safeLimit, safeOffset)
+  return {
+    total,
+    list: rows.map((r) => ({
+      sessionId: r.session_id,
+      position: r.position,
+      degraded: !!r.degraded,
+      finished: !!r.finished,
+      summary: r.summary,
+      scores: parseJson(r.scores_json, null),
+      createdAt: r.created_at,
+      finishedAt: r.finished_at,
+    })),
+  }
 }
 
 // 单场明细：场次信息 + 问答记录 + 报告
@@ -148,9 +159,12 @@ function getSessionDetail(sid, userId) {
     degraded: !!session.degraded,
     finished: !!session.finished,
     retrieved: session.retrieved,
+    total: session.bank.length,
+    answered: Object.keys((session.state && session.state.answeredSet) || {}).length,
     scores: session.scores,
     weaknesses: session.weaknesses,
     plan: session.plan,
+    comparison: session.comparison,
     summary: session.summary,
     createdAt: session.created_at,
     messages,

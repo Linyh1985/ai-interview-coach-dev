@@ -69,8 +69,17 @@ async function main() {
   r = await call('POST', '/chat', { token: t1, body: { sessionId: sid, message: '请出题' } })
   ok(r.status === 200 && r.data.reply && r.data.finished === false, '开场抛出第一题')
 
-  r = await call('POST', '/chat', { token: t1, body: { sessionId: sid, message: '我在项目里用 Vue 写过列表组件，通过 Axios 调用后端接口完成数据渲染，沟通配合队友完成。' } })
-  ok(r.status === 200 && typeof r.data.reply === 'string', '回答后返回下一题或追问')
+  // 覆盖各类题目的实质关键词，保证每题都能判定为实质回答并推进到收尾
+  const universalAnswer = '我在课程项目和实践经历里负责前端开发，做过列表组件，运用 Vue、JavaScript 完成功能；这个岗位和我的发展方向匹配，也是我感兴趣的方向，原因是能把所学落地。我的优势是学习能力和执行，能力上还在持续改进。遇到问题我会先排查报错、定位原因，再对比方案尝试解决。入职上手我会按学习计划先看文档、再动手实践，安排好优先级。用 STAR 讲，情境是课程项目，任务是做组件，行动是拆分工序、调用接口，结果是按时上线并有数据支撑。面对压力和被拒绝我能接受并调整心态应对。我的规划是持续成长、达成目标、有所收获。想了解团队节奏和培训晋升方面的问题。'
+  let finished = false
+  let rounds = 0
+  while (!finished && rounds < 12) {
+    r = await call('POST', '/chat', { token: t1, body: { sessionId: sid, message: universalAnswer } })
+    ok(r.status === 200 && typeof r.data.reply === 'string', `第 ${rounds + 1} 轮回答返回结果`)
+    finished = Boolean(r.data.finished)
+    rounds++
+  }
+  ok(finished, '面试答完进入收尾')
 
   console.log('== 6. 报告 ==')
   r = await call('POST', '/report', { token: t1, body: { sessionId: sid } })

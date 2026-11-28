@@ -53,6 +53,8 @@
         "appid" : "wx0536b66dd2c466b1",
         "mergeVirtualHostAttributes" : true,
         "setting" : {
+            /* urlCheck=false 仅用于本地联调（允许请求 127.0.0.1 / 局域网 IP）；
+               提交体验版/正式版前必须改为 true，并在小程序后台配置 request 合法域名（HTTPS）。 */
             "urlCheck" : false
         },
         "usingComponents" : true

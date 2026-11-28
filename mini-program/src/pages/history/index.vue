@@ -70,7 +70,16 @@ loadSessions()
           <text>{{ item.createdAt }}</text>
           <text v-if="item.degraded" class="meta-flag">默认题库</text>
         </view>
-        <view class="card-summary">{{ item.summaryLine || '暂无本场摘要' }}</view>
+        <view class="card-body">
+          <view class="score-box" :class="item.avg == null ? 'score-none' : ''">
+            <template v-if="item.avg != null">
+              <text class="score-num">{{ item.avg }}</text>
+              <text class="score-unit">平均分</text>
+            </template>
+            <text v-else class="score-none-text">未完成</text>
+          </view>
+          <view class="card-summary">{{ item.summaryLine || '暂无本场摘要' }}</view>
+        </view>
       </view>
     </view>
   </view>
@@ -142,8 +151,43 @@ loadSessions()
 .meta-flag {
   color: #ff976a;
 }
-.card-summary {
+.card-body {
+  display: flex;
+  align-items: center;
+  gap: 24rpx;
   margin-top: 16rpx;
+}
+.score-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 120rpx;
+  height: 120rpx;
+  border-radius: 24rpx;
+  background: #f2f8ff;
+}
+.score-num {
+  font-size: 44rpx;
+  font-weight: 700;
+  color: #1989fa;
+  line-height: 1.1;
+}
+.score-unit {
+  margin-top: 4rpx;
+  font-size: 22rpx;
+  color: #969799;
+}
+.score-none {
+  background: #f7f8fa;
+}
+.score-none-text {
+  font-size: 24rpx;
+  color: #969799;
+}
+.card-summary {
+  flex: 1;
   font-size: 26rpx;
   line-height: 1.6;
   color: #646566;

@@ -16,21 +16,19 @@ async function call(method, path, { token, body } = {}) {
 }
 
 const RESUME = '熟悉 Vue、JavaScript、HTML、CSS，做过列表组件开发，调用接口渲染数据，注重沟通配合。'
-const ANSWERS = [
-  '我用 Vue 开发过列表组件，调用后端接口拿到数据，用 v-for 渲染，加了 loading 状态。',
-  '项目里我负责组件拆分和接口对接，和队友配合完成交付，遇到问题先查文档再讨论。',
-  '我会用 JavaScript 处理数据，注意了异常处理和边界情况，结果按时上线。',
-]
+// 覆盖各类题目的实质关键词，保证每题都能判定为实质回答并推进到收尾
+const UNIVERSAL_ANSWER = '我在课程项目和实践经历里负责前端开发，做过列表组件，运用 Vue、JavaScript 完成功能；这个岗位和我的发展方向匹配，也是我感兴趣的方向，原因是能把所学落地。我的优势是学习能力和执行，能力上还在持续改进。遇到问题我会先排查报错、定位原因，再对比方案尝试解决。入职上手我会按学习计划先看文档、再动手实践，安排好优先级。用 STAR 讲，情境是课程项目，任务是做组件，行动是拆分工序、调用接口，结果是按时上线并有数据支撑。面对压力和被拒绝我能接受并调整心态应对。我的规划是持续成长、达成目标、有所收获。想了解团队节奏和培训晋升方面的问题。'
 
 async function runOne(token) {
   let r = await call('POST', '/interview/start', { token, body: { position: '前端开发实习生', resume: RESUME } })
   const sid = r.data.sessionId
   await call('POST', '/chat', { token, body: { sessionId: sid, message: '开始吧' } })
   let finished = false
-  for (const a of ANSWERS) {
-    if (finished) break
-    r = await call('POST', '/chat', { token, body: { sessionId: sid, message: a } })
+  let rounds = 0
+  while (!finished && rounds < 12) {
+    r = await call('POST', '/chat', { token, body: { sessionId: sid, message: UNIVERSAL_ANSWER } })
     finished = Boolean(r.data.finished)
+    rounds++
   }
   r = await call('POST', '/report', { token, body: { sessionId: sid } })
   return r.data

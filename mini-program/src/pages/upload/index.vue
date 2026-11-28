@@ -22,6 +22,10 @@ const chooseAndUploadPdf = () => {
     success: async (res) => {
       const file = res.tempFiles && res.tempFiles[0]
       if (!file || !file.path) return
+      if (file.size > 5 * 1024 * 1024) {
+        uni.showToast({ title: 'PDF 文件不能超过 5MB', icon: 'none' })
+        return
+      }
       uploading.value = true
       try {
         const r = await parsePdf(file.path)

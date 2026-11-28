@@ -28,6 +28,10 @@ const onFileRead = async (file) => {
     showToast('请选择 PDF 文件')
     return
   }
+  if (f.size > 5 * 1024 * 1024) {
+    showToast('PDF 文件不能超过 5MB')
+    return
+  }
 
   uploading.value = true
   jobs.value = []

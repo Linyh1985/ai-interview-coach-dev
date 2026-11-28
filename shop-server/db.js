@@ -92,8 +92,9 @@ function persistNow() {
 }
 
 // ============ 建表 ============
-function createTables(wrapper) {
-  wrapper.exec(`
+function createTables(sqliteDb) {
+  // 建表 DDL 不触发业务落盘：避免只读初始化进程把副本防抖写回主库
+  sqliteDb.exec(`
     CREATE TABLE IF NOT EXISTS users (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       username TEXT UNIQUE,
@@ -132,6 +133,7 @@ function createTables(wrapper) {
       weaknesses_json TEXT,
       plan_json TEXT,
       summary TEXT,
+      comparison_json TEXT,
       finished INTEGER NOT NULL DEFAULT 0,
       created_at TEXT NOT NULL DEFAULT (datetime('now','localtime')),
       finished_at TEXT
@@ -164,6 +166,13 @@ function createTables(wrapper) {
     );
     CREATE INDEX IF NOT EXISTS idx_profiles_user ON user_profiles(user_id);
   `)
+
+  // 旧库兼容：CREATE TABLE IF NOT EXISTS 不会给已有表补列，这里检测后 ALTER 补齐
+  const info = sqliteDb.exec('PRAGMA table_info(interview_sessions)')
+  const cols = ((info[0] && info[0].values) || []).map((r) => r[1])
+  if (!cols.includes('comparison_json')) {
+    sqliteDb.exec('ALTER TABLE interview_sessions ADD COLUMN comparison_json TEXT')
+  }
 }
 
 // ============ 初始化入口（异步） ============
@@ -179,7 +188,7 @@ async function initDatabase() {
   }
 
   dbWrapper = new DBWrapper(rawDb)
-  createTables(dbWrapper)
+  createTables(rawDb)
 
   process.on('exit', persistNow)
   process.on('SIGINT', () => {
