@@ -467,18 +467,22 @@ const clampScore = (n) => Math.min(95, Math.max(40, Math.round(n)))
 
 const DIMENSION_META = {
   逻辑表达: {
+    good: '已围绕问题完成作答，能够表达自己的基本思路。',
     weakness: '回答结构偏松散，观点与论据之间缺少衔接，容易出现想到哪说到哪的情况。',
     plan: '用 STAR 框架做每日 3 分钟口述练习：情境一句、任务一句、行动三点、结果一个数字。',
   },
   专业度: {
+    good: '回答涉及岗位相关内容，具备一定的专业认知基础。',
     weakness: '岗位相关的专业细节讲得不够深，缺少工具、方法或流程层面的表述。',
     plan: '整理岗位 JD 的 5 个关键词，各准备一个能讲 90 秒的真实案例，并补上专业术语。',
   },
   项目深度: {
+    good: '能够介绍自己参与过的项目，具备项目讲述的基础素材。',
     weakness: '项目描述停留在「做了什么」，缺少难点、取舍和可量化的结果。',
     plan: '为每个项目补齐「背景-难点-方案-结果」四要素，重点用数据说明个人贡献。',
   },
   抗压能力: {
+    good: '面对连续追问仍持续作答，没有中途中断回答。',
     weakness: '面对连续追问时回答变短，缺少正面回应压力场景的具体做法。',
     plan: '做追问抗压训练：让同伴连续追问 3 次「为什么」，练习先复述问题再分点回答。',
   },
@@ -517,11 +521,17 @@ const buildReport = async (session, previousScores) => {
   ]
 
   const sorted = [...scores].sort((a, b) => a.score - b.score)
-  const weaknesses = sorted.slice(0, 2).map((item) => ({
-    name: item.name,
-    title: `${item.name}（${item.score} 分）`,
-    detail: DIMENSION_META[item.name].weakness,
-  }))
+  const weaknesses = sorted.slice(0, 2).map((item) => {
+    const meta = DIMENSION_META[item.name]
+    return {
+      name: item.name,
+      title: `${item.name}（${item.score} 分）`,
+      detail: [
+        meta.good && `可取：${meta.good}`,
+        meta.weakness && `不足：${meta.weakness}`,
+      ].filter(Boolean).join('；'),
+    }
+  })
   const plan = sorted.slice(0, 2).map((item) => ({
     name: item.name,
     title: `${item.name}提升计划`,
