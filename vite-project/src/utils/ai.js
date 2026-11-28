@@ -76,3 +76,13 @@ export const matchJobs = async ({ resumeText }) => {
 // 历史场次列表 / 单场明细
 export const listSessions = () => aiRequest.get('/sessions')
 export const getSessionDetail = (sid) => aiRequest.get(`/sessions/${sid}`)
+
+// 上传 PDF 简历，后端抽取纯文本返回 { text, chars, filename }
+// FormData 由浏览器自动设置带 boundary 的 multipart Content-Type
+export const parsePdf = (file) => {
+  const form = new FormData()
+  form.append('file', file)
+  return aiRequest.post('/resume/parse-pdf', form, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+  })
+}

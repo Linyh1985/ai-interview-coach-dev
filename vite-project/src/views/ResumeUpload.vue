@@ -2,14 +2,7 @@
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { showToast } from 'vant'
-// pdfjs-dist：浏览器端解析 PDF
-import * as pdfjsLib from 'pdfjs-dist'
-// 关键：用 Vite 的 ?url 导入把 worker 当作可访问资源，避免运行时 404 / fake worker
-import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
-import { analyzeResume, matchJobs } from '../utils/ai'
-
-// 配置 worker 与中文字体映射（cmaps 已复制到 public/cmaps，dev/build 均可访问）
-pdfjsLib.GlobalWorkerOptions.workerSrc = workerUrl
+import { analyzeResume, matchJobs, parsePdf } from '../utils/ai'
 
 const router = useRouter()
 
@@ -23,38 +16,6 @@ const jobs = ref([])
 const matching = ref(false)
 // 「开始模拟面试」按钮 loading
 const starting = ref(false)
-
-/**
- * 读取 PDF 文件并提取全部文字
- * @param {File} file
- */
-const extractPdfText = (file) =>
-  new Promise((resolve, reject) => {
-    const reader = new FileReader()
-    reader.onload = async () => {
-      try {
-        const typedArray = new Uint8Array(reader.result)
-        const loadingTask = pdfjsLib.getDocument({
-          data: typedArray,
-          // 中文字体映射：cmaps 目录放在 public/cmaps
-          cMapUrl: '/cmaps/',
-          cMapPacked: true,
-        })
-        const pdf = await loadingTask.promise
-        let text = ''
-        for (let i = 1; i <= pdf.numPages; i += 1) {
-          const page = await pdf.getPage(i)
-          const content = await page.getTextContent()
-          text += content.items.map((item) => item.str).join('') + '\n'
-        }
-        resolve(text.trim())
-      } catch (error) {
-        reject(error)
-      }
-    }
-    reader.onerror = () => reject(new Error('文件读取失败'))
-    reader.readAsArrayBuffer(file)
-  })
 
 // van-uploader 选择文件后回调
 const onFileRead = async (file) => {
@@ -72,7 +33,8 @@ const onFileRead = async (file) => {
   jobs.value = []
   resumeText.value = ''
   try {
-    const text = await extractPdfText(f)
+    const res = await parsePdf(f)
+    const text = (res.text || '').trim()
     resumeText.value = text
     if (!text) {
       showToast('未提取到文字，请确认 PDF 内容')
@@ -82,7 +44,7 @@ const onFileRead = async (file) => {
     }
   } catch (error) {
     console.error('PDF 解析失败：', error)
-    showToast('PDF 解析失败，请重试')
+    showToast(error.message || 'PDF 解析失败，请重试')
   } finally {
     uploading.value = false
   }

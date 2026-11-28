@@ -25,7 +25,8 @@ app.use(express.json())
 // ======================================================================
 // RAG 架构说明（检索 → 生成）
 // 检索（Retrieval）：题库向量化 → 内存向量库余弦 Top-K 检索
-// 生成（Generation）：不接入外部大模型，用检索题目 + 状态机追问剧本模拟
+// 对话推进：题目选取、流程状态、四维评分由规则引擎 + 检索控制；外部模型仅生成追问 / 点评 / 建议文案，
+//           调用失败自动回退规则模板，流程不中断。
 // 账户与会话：JWT 鉴权，简历 / 场次 / 问答 / 报告落 SQLite
 // ======================================================================
 
@@ -43,6 +44,18 @@ const createSessionId = () =>
   `s-${Date.now()}-${Math.round(Math.random() * 100000)}`
 
 const hitAny = (text, keywords = []) => keywords.some((k) => text.includes(k))
+
+// 最低回答字数：短于该值视为未展开，先走追问引导，不直接判答完
+const MIN_ANSWER_LEN = 12
+
+// 实质回答判定：字数达标 且 命中实质关键词（mustKeywords）；未配实质词时回退宽松关键词
+const isSubstantive = (text, question) => {
+  if (text.length < MIN_ANSWER_LEN) return false
+  const must = question.mustKeywords && question.mustKeywords.length
+    ? question.mustKeywords
+    : question.keywords
+  return hitAny(text, must)
+}
 
 // RAG 检索：简历向量 vs 题库向量，返回配额选题 + 全量命中明细
 // 优先调用真语义 embedding；未配置 / 余额不足 / 超时 / 报错时自动回退本地哈希向量。
@@ -76,7 +89,7 @@ const retrieveTopK = async (resume, profile, bank) => {
   const selected = Object.values(byType)
     .flatMap((list) => list.slice(0, TYPE_QUOTA))
     .map((hit) => ({ ...hit.item, score: hit.score }))
-    .sort((a, b) => a.id - b.id)
+    .sort((a, b) => (a.stageRank ?? 2) - (b.stageRank ?? 2) || a.id - b.id)
 
   return { selected, hits }
 }
@@ -300,7 +313,7 @@ app.post('/api/chat', authRequired, async (req, res) => {
       type = '追问'
       stage = `${current.type}追问`
       isFollowUp = 1
-    } else if (hitAny(text, current.keywords)) {
+    } else if (isSubstantive(text, current)) {
       if (state.index + 1 < session.bank.length) {
         state.index += 1
         const next = session.bank[state.index]
@@ -368,7 +381,7 @@ app.post('/api/chat', authRequired, async (req, res) => {
 // ======================================================================
 // 任务 3：评估报告（需登录）
 // ======================================================================
-const clampScore = (n) => Math.min(95, Math.max(60, Math.round(n)))
+const clampScore = (n) => Math.min(95, Math.max(40, Math.round(n)))
 
 const DIMENSION_META = {
   逻辑表达: {
@@ -403,11 +416,14 @@ const buildReport = (session) => {
   const followCount = Object.keys(state.followed || {}).length
   const answeredCount = Object.keys(state.answeredSet || {}).length
 
+  // 字数只做轻微贡献并封顶，避免"话多但空"得高分；权重向 STAR 结构、数字指标、岗位关键词倾斜
+  const lenBonus = Math.min(avgLength, 120) / 10
+  const answerCount = Math.min(answers.length, 6)
   const scores = [
-    { name: '逻辑表达', score: clampScore(62 + avgLength / 4 + starHits * 4) },
-    { name: '专业度', score: clampScore(64 + keywordHits * 5 + answers.length * 2) },
-    { name: '项目深度', score: clampScore(60 + numberHits * 3 + followCount * 3) },
-    { name: '抗压能力', score: clampScore(66 + answers.length * 4 + followCount * 2) },
+    { name: '逻辑表达', score: clampScore(54 + starHits * 6 + lenBonus) },
+    { name: '专业度', score: clampScore(54 + keywordHits * 6 + answerCount * 2) },
+    { name: '项目深度', score: clampScore(50 + numberHits * 4 + followCount * 4) },
+    { name: '抗压能力', score: clampScore(54 + followCount * 3 + answerCount * 2) },
   ]
 
   const sorted = [...scores].sort((a, b) => a.score - b.score)
