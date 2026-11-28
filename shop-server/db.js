@@ -1,0 +1,186 @@
+// SQLite 数据库（sql.js 纯 WASM 实现，免编译，开箱即用）
+// 说明：本项目后端为 CommonJS，sql.js 初始化是异步的，因此先 initDatabase() 拿到 db，
+// 之后通过 getDb() 访问；写操作防抖落盘到本地文件，进程退出时兜底写一次。
+const initSqlJs = require('sql.js')
+const fs = require('fs')
+const path = require('path')
+const config = require('./config')
+
+// 持久化文件路径以 config 为准（DB_PATH 环境变量可覆盖）
+const dbPath = path.resolve(config.dbPath)
+const dataDir = path.dirname(dbPath)
+if (!fs.existsSync(dataDir)) fs.mkdirSync(dataDir, { recursive: true })
+
+let rawDb = null
+let dbWrapper = null
+let saveTimer = null
+
+// ============ better-sqlite3 兼容包装层 ============
+class Statement {
+  constructor(db, sql) {
+    this._db = db
+    this._sql = sql
+    this._stmt = db.prepare(sql)
+  }
+
+  run(...params) {
+    this._stmt.bind(params)
+    this._stmt.step()
+    this._stmt.reset()
+    const r = this._db.exec('SELECT last_insert_rowid() AS id, changes() AS c')
+    const lastId = (r[0] && r[0].values[0][0]) || 0
+    const changes = (r[0] && r[0].values[0][1]) || 0
+    saveDb()
+    return { lastInsertRowid: lastId, changes }
+  }
+
+  get(...params) {
+    this._stmt.bind(params)
+    const row = this._stmt.step() ? this._stmt.getAsObject() : undefined
+    this._stmt.reset()
+    return row
+  }
+
+  all(...params) {
+    this._stmt.bind(params)
+    const rows = []
+    while (this._stmt.step()) rows.push(this._stmt.getAsObject())
+    this._stmt.reset()
+    return rows
+  }
+}
+
+class DBWrapper {
+  constructor(sqliteDb) {
+    this._db = sqliteDb
+  }
+
+  exec(sql) {
+    this._db.exec(sql)
+    saveDb()
+  }
+
+  prepare(sql) {
+    return new Statement(this._db, sql)
+  }
+
+  pragma() {
+    /* sql.js 不支持 WAL，忽略 */
+  }
+}
+
+// 持久化（防抖：合并短时间内的多次写入）
+function saveDb() {
+  if (saveTimer) return
+  saveTimer = setTimeout(() => {
+    saveTimer = null
+    try {
+      const data = rawDb.export()
+      fs.writeFileSync(dbPath, Buffer.from(data))
+    } catch (e) {
+      console.error('[DB] 落盘失败：', e.message)
+    }
+  }, 200)
+}
+
+function persistNow() {
+  try {
+    if (rawDb) fs.writeFileSync(dbPath, Buffer.from(rawDb.export()))
+  } catch (e) {
+    console.error('[DB] 退出兜底落盘失败：', e.message)
+  }
+}
+
+// ============ 建表 ============
+function createTables(wrapper) {
+  wrapper.exec(`
+    CREATE TABLE IF NOT EXISTS users (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      username TEXT UNIQUE,
+      password_hash TEXT,
+      nickname TEXT,
+      avatar TEXT,
+      wechat_openid TEXT,
+      role INTEGER NOT NULL DEFAULT 0,
+      status INTEGER NOT NULL DEFAULT 1,
+      last_login_at TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now','localtime')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+    );
+
+    CREATE TABLE IF NOT EXISTS resumes (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL,
+      position TEXT,
+      raw_text TEXT,
+      profile_json TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+    );
+    CREATE INDEX IF NOT EXISTS idx_resumes_user ON resumes(user_id);
+
+    CREATE TABLE IF NOT EXISTS interview_sessions (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      session_id TEXT NOT NULL UNIQUE,
+      user_id INTEGER NOT NULL,
+      resume_id INTEGER,
+      position TEXT,
+      bank_json TEXT,
+      retrieved_json TEXT,
+      degraded INTEGER NOT NULL DEFAULT 0,
+      state_json TEXT,
+      scores_json TEXT,
+      weaknesses_json TEXT,
+      plan_json TEXT,
+      summary TEXT,
+      finished INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL DEFAULT (datetime('now','localtime')),
+      finished_at TEXT
+    );
+    CREATE INDEX IF NOT EXISTS idx_sessions_user ON interview_sessions(user_id);
+
+    CREATE TABLE IF NOT EXISTS interview_messages (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      session_id TEXT NOT NULL,
+      user_id INTEGER NOT NULL,
+      role TEXT NOT NULL,
+      type TEXT,
+      stage TEXT,
+      content TEXT,
+      is_follow_up INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+    );
+    CREATE INDEX IF NOT EXISTS idx_messages_session ON interview_messages(session_id);
+  `)
+}
+
+// ============ 初始化入口（异步） ============
+async function initDatabase() {
+  const SQL = await initSqlJs({
+    locateFile: (f) => path.join(__dirname, 'node_modules/sql.js/dist/', f),
+  })
+
+  if (fs.existsSync(dbPath)) {
+    rawDb = new SQL.Database(fs.readFileSync(dbPath))
+  } else {
+    rawDb = new SQL.Database()
+  }
+
+  dbWrapper = new DBWrapper(rawDb)
+  createTables(dbWrapper)
+
+  process.on('exit', persistNow)
+  process.on('SIGINT', () => {
+    persistNow()
+    process.exit()
+  })
+
+  console.log('[DB] sql.js SQLite 初始化完成：', dbPath)
+  return dbWrapper
+}
+
+function getDb() {
+  if (!dbWrapper) throw new Error('数据库尚未初始化，请先调用 initDatabase()')
+  return dbWrapper
+}
+
+module.exports = { initDatabase, getDb }

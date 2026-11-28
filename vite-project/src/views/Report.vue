@@ -1,0 +1,669 @@
+<script setup>
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import * as echarts from 'echarts/core'
+import { RadarChart } from 'echarts/charts'
+import { RadarComponent, TooltipComponent } from 'echarts/components'
+import { CanvasRenderer } from 'echarts/renderers'
+import { fetchReport, getSessionDetail } from '../utils/ai'
+
+// 按需引入：只打包雷达图需要的模块，避免整包 echarts（约 1MB）
+echarts.use([RadarChart, RadarComponent, TooltipComponent, CanvasRenderer])
+
+const router = useRouter()
+const route = useRoute()
+
+// 历史回看：/report?sid=xxx；无 sid 时走「本场报告」逻辑
+const sid = route.query.sid ? String(route.query.sid) : ''
+const isHistory = Boolean(sid)
+
+const report = ref(null)
+const loading = ref(true)
+const errorText = ref('')
+const chartRef = ref(null)
+let chart = null
+
+// 历史明细里没有 total/answered，用问答记录推导
+const buildHistoryReport = (detail) => {
+  const messages = detail.messages || []
+  const answers = messages.filter((m) => m.role === 'user').length
+  const questions = messages.filter((m) => m.role === 'ai').length
+  return {
+    position: detail.position || '本场面试',
+    summary: detail.summary || '本场面试暂未生成总结。',
+    scores: Array.isArray(detail.scores) ? detail.scores : [],
+    weaknesses: detail.weaknesses || [],
+    plan: detail.plan || [],
+    answered: answers,
+    total: questions || answers,
+    finished: !!detail.finished,
+    messages,
+  }
+}
+
+const renderChart = () => {
+  if (!chartRef.value || !report.value) return
+  if (!report.value.scores.length) return
+  if (chart) {
+    chart.dispose()
+    chart = null
+  }
+  chart = echarts.init(chartRef.value)
+  chart.setOption({
+    color: ['#1989fa'],
+    tooltip: {},
+    radar: {
+      indicator: report.value.scores.map((item) => ({ name: item.name, max: 100 })),
+      radius: '65%',
+      splitNumber: 4,
+      axisName: { color: '#646566', fontSize: 12 },
+      splitLine: { lineStyle: { color: '#e5e8ef' } },
+      splitArea: { areaStyle: { color: ['#fff', '#f7f8fa'] } },
+      axisLine: { lineStyle: { color: '#e5e8ef' } },
+    },
+    series: [
+      {
+        type: 'radar',
+        symbolSize: 6,
+        lineStyle: { width: 2 },
+        areaStyle: { opacity: 0.25 },
+        data: [
+          {
+            name: '能力得分',
+            value: report.value.scores.map((item) => item.score),
+          },
+        ],
+      },
+    ],
+  })
+}
+
+const loadReport = async () => {
+  const sessionId = sid || localStorage.getItem('interview_session_id')
+  if (!sessionId) {
+    errorText.value = '还没有面试记录，请先完成一次模拟面试'
+    loading.value = false
+    return
+  }
+  try {
+    report.value = sid
+      ? buildHistoryReport(await getSessionDetail(sid))
+      : await fetchReport(sessionId)
+    // 先关闭 loading 让图表容器真正挂载，再初始化 echarts
+    loading.value = false
+    await nextTick()
+    renderChart()
+  } catch (error) {
+    errorText.value = error.message || '报告加载失败，请稍后重试'
+  } finally {
+    loading.value = false
+  }
+}
+
+const goBack = () => router.push(isHistory ? '/history' : '/')
+
+const handleResize = () => {
+  if (chart) chart.resize()
+}
+
+// ----------------------------------------------------------------------
+// 多模态行为分析：读取本场面试（同一 sessionId）的作答指标
+//   think → 面试官提问到开口的秒数
+//   speed → 语音作答的字/分钟
+// ----------------------------------------------------------------------
+const behavior = ref({ think: null, speed: null, count: 0 })
+
+const loadBehavior = () => {
+  // 历史回看不读取本场 localStorage 指标
+  if (isHistory) return
+  const raw = JSON.parse(localStorage.getItem('interview_metrics') || 'null')
+  const sessionId = localStorage.getItem('interview_session_id')
+  if (!raw || raw.sessionId !== sessionId || !Array.isArray(raw.items) || !raw.items.length) {
+    return
+  }
+
+  const thinks = raw.items
+    .map((item) => item.think)
+    .filter((v) => typeof v === 'number' && v > 0)
+  const speeds = raw.items
+    .map((item) => item.speed)
+    .filter((v) => typeof v === 'number' && v > 0)
+  const avg = (list) =>
+    list.length ? Math.round(list.reduce((sum, v) => sum + v, 0) / list.length) : null
+
+  behavior.value = { think: avg(thinks), speed: avg(speeds), count: raw.items.length }
+}
+
+// 进度条：思考时长以 30 秒为满格，语速以 300 字/分为满格
+const thinkPercent = computed(() =>
+  behavior.value.think == null ? 0 : Math.min(100, Math.round((behavior.value.think / 30) * 100)),
+)
+const speedPercent = computed(() =>
+  behavior.value.speed == null ? 0 : Math.min(100, Math.round((behavior.value.speed / 300) * 100)),
+)
+
+// 根据行为指标生成一句 AI 点评
+const behaviorComment = computed(() => {
+  const { think, speed, count } = behavior.value
+  if (!count || (think == null && speed == null)) {
+    return '本场未采集到语音作答数据，下次打开麦克风作答可获得更完整的行为分析。'
+  }
+
+  const parts = []
+
+  if (speed != null) {
+    if (speed > 260) parts.push('你的语速较快，建议放慢节奏，让表达更清晰')
+    else if (speed < 150) parts.push('你的语速偏慢，可以适当提高节奏，避免让面试官长时间等待')
+    else parts.push('语速适中，表达节奏比较自然')
+  }
+
+  if (think != null) {
+    if (think > 15) parts.push('思考时间偏长，建议先给结论再补充细节')
+    else if (think < 2) parts.push('反应很快，但建议先组织好结构再作答')
+    else parts.push('思考时长处在合理区间，节奏把控不错')
+  }
+
+  return `${parts.join('；')}。`
+})
+
+const exportReport = () => {
+  window.print()
+}
+
+// ----------------------------------------------------------------------
+// 历史回看：把 messages 组装成问答对，底部折叠展示
+// ----------------------------------------------------------------------
+const activeQa = ref([])
+
+const qaList = computed(() => {
+  const messages = report.value && report.value.messages
+  if (!Array.isArray(messages) || !messages.length) return []
+  const list = []
+  let current = null
+  messages.forEach((msg) => {
+    if (msg.role === 'ai') {
+      if (current) list.push(current)
+      current = { question: msg.content, stage: msg.stage || msg.type || '', answer: '' }
+    } else if (msg.role === 'user') {
+      if (current) current.answer = msg.content
+      else list.push({ question: '', stage: msg.stage || msg.type || '', answer: msg.content })
+    }
+  })
+  if (current) list.push(current)
+  return list
+})
+
+onMounted(() => {
+  loadBehavior()
+  loadReport()
+  window.addEventListener('resize', handleResize)
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener('resize', handleResize)
+  if (chart) {
+    chart.dispose()
+    chart = null
+  }
+})
+</script>
+
+<template>
+  <div class="report">
+    <van-nav-bar
+      :title="isHistory ? '历史报告回看' : '评估与提升报告'"
+      left-arrow
+      fixed
+      placeholder
+      @click-left="goBack"
+    />
+
+    <!-- 加载中 -->
+    <div v-if="loading" class="state-box">
+      <van-loading vertical>{{ isHistory ? '正在加载历史记录...' : '报告生成中...' }}</van-loading>
+    </div>
+
+    <!-- 无记录 / 失败 -->
+    <div v-else-if="errorText" class="state-box">
+      <van-empty :description="errorText" />
+      <van-button type="primary" size="small" round @click="isHistory ? goBack() : router.push('/')">
+        {{ isHistory ? '返回历史记录' : '去解析简历' }}
+      </van-button>
+    </div>
+
+    <template v-else>
+      <!-- 概览 -->
+      <div class="summary-card">
+        <van-tag v-if="isHistory" type="primary" plain round class="summary-flag">历史场次</van-tag>
+        <div class="summary-title">{{ report.position }} · 模拟面试评估报告</div>
+        <div class="summary-sub">
+          已回答 {{ report.answered }} / {{ report.total }} 题
+          <template v-if="isHistory && report.finished">
+            · 已完成
+          </template>
+        </div>
+        <div class="summary-text">{{ report.summary }}</div>
+      </div>
+
+      <!-- 雷达图 -->
+      <div v-if="report.scores.length" class="card">
+        <div class="card-title">
+          <span class="title-bar"></span>
+          <span class="title-text">能力雷达图</span>
+          <span class="title-bar"></span>
+        </div>
+        <div ref="chartRef" class="chart"></div>
+      </div>
+
+      <!-- 分项得分 -->
+      <div class="card">
+        <div class="card-title">
+          <span class="title-bar"></span>
+          <span class="title-text">分项得分</span>
+          <span class="title-bar"></span>
+        </div>
+        <template v-if="report.scores.length">
+          <div v-for="item in report.scores" :key="item.name" class="dim">
+            <div class="dim-head">
+              <span class="dim-name">{{ item.name }}</span>
+              <span class="dim-score">{{ item.score }} 分</span>
+            </div>
+            <van-progress
+              :percentage="item.score"
+              :stroke-width="8"
+              :show-pivot="false"
+              :color="item.score >= 85 ? '#07c160' : item.score >= 75 ? '#1989fa' : '#ff976a'"
+            />
+          </div>
+        </template>
+        <div v-else class="card-empty">本场面试未完成，暂无分项得分</div>
+      </div>
+
+      <!-- 多模态行为分析 -->
+      <div class="card">
+        <div class="card-title">
+          <span class="title-bar"></span>
+          <span class="title-text">多模态行为分析</span>
+          <span class="title-bar"></span>
+        </div>
+
+        <div v-if="isHistory" class="card-empty">本场未采集到语音作答数据</div>
+
+        <template v-else>
+          <div class="behavior-meta">
+            本场共采集 {{ behavior.count }} 次作答，
+            其中语音作答 {{ behavior.speed != null ? '已记录' : '未记录' }}
+          </div>
+
+          <div class="behavior-item">
+            <div class="behavior-head">
+              <span class="behavior-name">平均思考时长</span>
+              <span class="behavior-value">
+                {{ behavior.think == null ? '--' : behavior.think }} 秒
+              </span>
+            </div>
+            <van-progress
+              :percentage="thinkPercent"
+              :stroke-width="8"
+              :show-pivot="false"
+              :color="behavior.think != null && behavior.think > 15 ? '#ff976a' : '#1989fa'"
+            />
+            <div class="behavior-hint">建议区间：2 - 15 秒（从提问到开口）</div>
+          </div>
+
+          <div class="behavior-item">
+            <div class="behavior-head">
+              <span class="behavior-name">平均语速</span>
+              <span class="behavior-value">
+                {{ behavior.speed == null ? '--' : behavior.speed }} 字/分
+              </span>
+            </div>
+            <van-progress
+              :percentage="speedPercent"
+              :stroke-width="8"
+              :show-pivot="false"
+              :color="behavior.speed != null && (behavior.speed > 260 || behavior.speed < 150) ? '#ff976a' : '#07c160'"
+            />
+            <div class="behavior-hint">建议区间：150 - 260 字/分</div>
+          </div>
+
+          <div class="behavior-comment">{{ behaviorComment }}</div>
+        </template>
+      </div>
+
+      <!-- 弱点分析 -->
+      <div class="card">
+        <div class="card-title">
+          <span class="title-bar"></span>
+          <span class="title-text">弱点分析</span>
+          <span class="title-bar"></span>
+        </div>
+        <template v-if="report.weaknesses.length">
+          <div v-for="(item, i) in report.weaknesses" :key="item.title" class="block">
+            <div class="block-title">{{ i + 1 }}. {{ item.title }}</div>
+            <div class="block-text">{{ item.detail }}</div>
+          </div>
+        </template>
+        <div v-else class="card-empty">暂无弱点分析</div>
+      </div>
+
+      <!-- 提升计划 -->
+      <div class="card">
+        <div class="card-title">
+          <span class="title-bar"></span>
+          <span class="title-text">针对性练习计划</span>
+          <span class="title-bar"></span>
+        </div>
+        <template v-if="report.plan.length">
+          <div v-for="(item, i) in report.plan" :key="item.title" class="block">
+            <div class="block-title">{{ i + 1 }}. {{ item.title }}</div>
+            <div class="block-text">{{ item.detail }}</div>
+          </div>
+        </template>
+        <div v-else class="card-empty">暂无练习计划</div>
+      </div>
+
+      <!-- 历史回看：本场问答回顾 -->
+      <div v-if="isHistory && qaList.length" class="card">
+        <div class="card-title">
+          <span class="title-bar"></span>
+          <span class="title-text">本场问答回顾</span>
+          <span class="title-bar"></span>
+        </div>
+        <van-collapse v-model="activeQa">
+          <van-collapse-item v-for="(qa, i) in qaList" :key="i" :name="i">
+            <template #title>
+              <div class="qa-title">
+                <span class="qa-index">Q{{ i + 1 }}</span>
+                <span class="qa-question">{{ qa.question || '（无题目内容）' }}</span>
+              </div>
+            </template>
+            <div v-if="qa.stage" class="qa-stage">{{ qa.stage }}题</div>
+            <div class="qa-answer">{{ qa.answer || '本场未作答' }}</div>
+          </van-collapse-item>
+        </van-collapse>
+      </div>
+
+      <!-- 导出 -->
+      <div class="footer print-hide">
+        <van-button block type="primary" @click="exportReport">导出 PDF 报告</van-button>
+      </div>
+    </template>
+  </div>
+</template>
+
+<style scoped>
+.report {
+  min-height: 100vh;
+  padding-bottom: 24px;
+  background: #f7f8fa;
+  text-align: left;
+}
+
+.state-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding-top: 120px;
+  color: #969799;
+}
+
+/* 概览 */
+.summary-card {
+  margin: 12px;
+  padding: 20px 16px;
+  text-align: center;
+  background: #fff;
+  border-radius: 12px;
+  box-shadow: 0 2px 8px rgba(25, 137, 250, 0.06);
+}
+
+.summary-flag {
+  margin-bottom: 8px;
+}
+
+.summary-title {
+  font-size: 18px;
+  font-weight: 600;
+  color: #323233;
+  word-break: break-word;
+}
+
+.summary-sub {
+  margin-top: 6px;
+  font-size: 12px;
+  color: #969799;
+}
+
+.summary-text {
+  margin-top: 10px;
+  font-size: 13px;
+  line-height: 1.7;
+  color: #646566;
+  text-align: left;
+}
+
+/* 通用卡片 */
+.card {
+  margin: 12px;
+  padding: 16px;
+  background: #fff;
+  border-radius: 12px;
+  box-shadow: 0 2px 8px rgba(25, 137, 250, 0.04);
+}
+
+.card-empty {
+  padding: 18px 0;
+  font-size: 13px;
+  color: #969799;
+  text-align: center;
+}
+
+.card-title {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 12px;
+}
+
+.title-bar {
+  width: 40px;
+  height: 1px;
+  background: #ddd;
+}
+
+.title-text {
+  margin: 0 12px;
+  font-size: 15px;
+  font-weight: 600;
+  color: #323233;
+}
+
+/* 雷达图 */
+.chart {
+  width: 100%;
+  height: 260px;
+}
+
+/* 分项 */
+.dim {
+  margin-bottom: 14px;
+}
+
+.dim:last-child {
+  margin-bottom: 0;
+}
+
+.dim-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.dim-name {
+  font-size: 14px;
+  color: #323233;
+}
+
+.dim-score {
+  font-size: 14px;
+  font-weight: 600;
+  color: #1989fa;
+}
+
+/* 多模态行为分析 */
+.behavior-meta {
+  margin-bottom: 12px;
+  font-size: 12px;
+  color: #969799;
+}
+
+.behavior-item {
+  margin-bottom: 14px;
+}
+
+.behavior-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.behavior-name {
+  font-size: 14px;
+  color: #323233;
+}
+
+.behavior-value {
+  font-size: 14px;
+  font-weight: 600;
+  color: #1989fa;
+}
+
+.behavior-hint {
+  margin-top: 6px;
+  font-size: 11px;
+  color: #c8c9cc;
+}
+
+.behavior-comment {
+  margin-top: 4px;
+  padding: 10px 12px;
+  font-size: 13px;
+  line-height: 1.7;
+  color: #323233;
+  background: #f2f8ff;
+  border-radius: 6px;
+}
+
+/* 弱点 / 计划 */
+.block {
+  margin-bottom: 14px;
+}
+
+.block:last-child {
+  margin-bottom: 0;
+}
+
+.block-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: #323233;
+}
+
+.block-text {
+  margin-top: 6px;
+  font-size: 13px;
+  line-height: 1.7;
+  color: #646566;
+}
+
+/* 历史回看问答 */
+.qa-collapse {
+  --van-collapse-item-content-padding: 0 12px 12px;
+}
+
+.qa-title {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding-right: 8px;
+}
+
+.qa-index {
+  flex-shrink: 0;
+  padding: 0 6px;
+  font-size: 11px;
+  line-height: 18px;
+  color: #1989fa;
+  background: #f2f8ff;
+  border-radius: 4px;
+}
+
+.qa-question {
+  flex: 1;
+  overflow: hidden;
+  font-size: 14px;
+  line-height: 1.5;
+  color: #323233;
+  text-align: left;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.qa-stage {
+  display: inline-block;
+  margin-bottom: 6px;
+  padding: 0 6px;
+  font-size: 11px;
+  line-height: 18px;
+  color: #969799;
+  background: #f7f8fa;
+  border-radius: 4px;
+}
+
+.qa-answer {
+  font-size: 13px;
+  line-height: 1.7;
+  color: #646566;
+  white-space: pre-wrap;
+  word-break: break-word;
+  text-align: left;
+}
+
+/* 导出 */
+.footer {
+  padding: 4px 16px 0;
+}
+
+.footer :deep(.van-button) {
+  border-radius: 10px;
+}
+
+/* 打印：只保留报告正文 */
+@media print {
+  .print-hide {
+    display: none !important;
+  }
+
+  .report {
+    padding-bottom: 0;
+    background: #fff;
+  }
+
+  :global(.van-nav-bar),
+  :global(.van-tabbar) {
+    display: none !important;
+  }
+
+  .card,
+  .summary-card {
+    box-shadow: none;
+    border: 1px solid #eee;
+  }
+}
+</style>

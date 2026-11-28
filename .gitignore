@@ -1,0 +1,43 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+dist-ssr/
+*.local
+
+# IDE / editor
+.vscode/
+.idea/
+.trae/
+
+# Screenshots & temp
+.screenshots/
+*.tmp
+
+# Manual draft / AI prompt material (local only, not committed)
+用户手册*.md
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# 本地环境变量（含 API Key，禁止提交；仅保留示例文件）
+.env
+.env.*
+!.env.example
+
+# 本地数据库（含账号与会话数据，禁止提交；data/ 下测试样例 PDF 可保留）
+data/*.db
+data/*.db-wal
+data/*.db-shm
+
+# 个人规划 / 简历话术文档（本地保留，不提交 Git）
+AI面试教练项目演进规划.docx
+
+# OS files
+.DS_Store
+Thumbs.db

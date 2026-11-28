@@ -1,0 +1,45 @@
+{
+  "pages": [
+    {
+      "path": "pages/login/index",
+      "style": { "navigationBarTitleText": "登录" }
+    },
+    {
+      "path": "pages/home/index",
+      "style": { "navigationBarTitleText": "简历解析" }
+    },
+    {
+      "path": "pages/upload/index",
+      "style": { "navigationBarTitleText": "岗位推荐" }
+    },
+    {
+      "path": "pages/ai/index",
+      "style": { "navigationBarTitleText": "模拟面试" }
+    },
+    {
+      "path": "pages/report/index",
+      "style": { "navigationBarTitleText": "评估报告" }
+    },
+    {
+      "path": "pages/history/index",
+      "style": { "navigationBarTitleText": "历史记录" }
+    }
+  ],
+  "globalStyle": {
+    "navigationBarTextStyle": "black",
+    "navigationBarTitleText": "AI模拟面试教练",
+    "navigationBarBackgroundColor": "#F8F8F8",
+    "backgroundColor": "#F8F8F8"
+  },
+  "tabBar": {
+    "color": "#969799",
+    "selectedColor": "#1989fa",
+    "backgroundColor": "#ffffff",
+    "list": [
+      { "pagePath": "pages/home/index", "text": "简历解析" },
+      { "pagePath": "pages/upload/index", "text": "岗位推荐" },
+      { "pagePath": "pages/ai/index", "text": "模拟面试" },
+      { "pagePath": "pages/report/index", "text": "评估报告" }
+    ]
+  }
+}

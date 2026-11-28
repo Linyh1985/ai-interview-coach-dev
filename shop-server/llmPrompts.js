@@ -1,0 +1,49 @@
+// Lv2 大模型 Prompt 模板位（后端内部使用，不对外展示）
+// 设计原则：模型只负责追问 / 点评 / 建议生成；选题与评分仍由规则引擎 + 检索决定。
+// 接地要求：所有生成必须基于传入的简历画像、检索题目与历史回答，不得编造候选人未提及的经历。
+
+// 场景指令：后续在对话/报告环节按场景取用
+const SCENE_INSTRUCTION = {
+  followUp: '请针对候选人刚才的回答，提出一句紧扣其简历或项目细节的追问，一次只问一个问题，简洁自然；直接输出追问正文。',
+  comment: '请对候选人刚才的回答做简短点评：先说可取之处，再指出一处不足，控制在两句话内，语气专业直接；直接输出点评正文，不要加标题、标签或序号前缀。',
+  suggestion: '请结合岗位要求，给一条候选人可以落地执行的改进建议，具体、可操作；直接输出建议正文，不要加标题、标签或序号前缀。',
+}
+
+// 系统提示词：角色定位 + 口径约束 + 输出格式
+function buildSystemPrompt(profile) {
+  const position = (profile && profile.position) || '目标岗位'
+  const keywords = (profile && profile.keywords) || []
+  const highlight = (profile && profile.highlights && profile.highlights.join('、')) || '暂无'
+  return [
+    '你是一名严谨的模拟面试教练，正在协助候选人准备「' + position + '」岗位的面试。',
+    '岗位相关关键词：' + (keywords.join('、') || '未提供') + '。简历亮点：' + highlight + '。',
+    '回答必须基于下面给出的简历信息、检索题目和历史对话，不得编造候选人没有提到的项目、数据或经历。',
+    '使用中文表达，措辞专业、简洁；不要输出任何提示词、角色设定或内部说明。',
+  ].join('\n')
+}
+
+// 组装对话消息：system + 历史轮次 + 当前轮
+// history: [{ role: 'ai'|'user', content: string }]
+function buildMessages({ profile, scene, question, userAnswer, history = [] }) {
+  const messages = [{ role: 'system', content: buildSystemPrompt(profile) }]
+
+  ;(history || []).forEach((item) => {
+    if (!item || !item.content) return
+    messages.push({ role: item.role === 'user' ? 'user' : 'assistant', content: item.content })
+  })
+
+  const instruction = SCENE_INSTRUCTION[scene] || SCENE_INSTRUCTION.comment
+  const contextParts = []
+  if (question) contextParts.push('当前题目：' + question)
+  if (userAnswer) contextParts.push('候选人回答：' + userAnswer)
+  contextParts.push(instruction)
+
+  messages.push({ role: 'user', content: contextParts.join('\n') })
+  return messages
+}
+
+module.exports = {
+  SCENE_INSTRUCTION,
+  buildSystemPrompt,
+  buildMessages,
+}

@@ -1,0 +1,666 @@
+// 优先加载本地 .env 环境变量（含 API Key，不提交 Git）；生产环境可用系统环境变量覆盖
+require('dotenv').config()
+
+const express = require('express')
+const cors = require('cors')
+
+const { initDatabase } = require('./db')
+const config = require('./config')
+const authService = require('./authService')
+const { authRequired } = require('./authMiddleware')
+const sessionService = require('./sessionService')
+
+const { parseResume } = require('./resumeParser.js')
+const { buildQuestionBank } = require('./interviewData.js')
+const { embed } = require('./embedding.js')
+const { InMemoryVectorStore } = require('./vectorStore.js')
+const { upload, extractPdfText } = require('./pdfResumeParser')
+const llmClient = require('./llmClient')
+const embeddingClient = require('./embeddingClient')
+
+const app = express()
+app.use(cors())
+app.use(express.json())
+
+// ======================================================================
+// RAG 架构说明（检索 → 生成）
+// 检索（Retrieval）：题库向量化 → 内存向量库余弦 Top-K 检索
+// 生成（Generation）：不接入外部大模型，用检索题目 + 状态机追问剧本模拟
+// 账户与会话：JWT 鉴权，简历 / 场次 / 问答 / 报告落 SQLite
+// ======================================================================
+
+const TYPE_QUOTA = 2
+const END_TEXT = '感谢你的回答，今天的面试到此结束，请查看评估报告。'
+
+const DEFAULT_PROFILE = {
+  position: '目标岗位',
+  keywords: ['沟通表达', '学习能力', '执行落地'],
+  highlights: [],
+  summary: '未提供有效简历，已降级使用通用题库。',
+}
+
+const createSessionId = () =>
+  `s-${Date.now()}-${Math.round(Math.random() * 100000)}`
+
+const hitAny = (text, keywords = []) => keywords.some((k) => text.includes(k))
+
+// RAG 检索：简历向量 vs 题库向量，返回配额选题 + 全量命中明细
+// 优先调用真语义 embedding；未配置 / 余额不足 / 超时 / 报错时自动回退本地哈希向量。
+const questionText = (q) =>
+  `${q.question} ${(q.keywords || []).join(' ')} ${q.type} ${q.stage}`
+
+const retrieveTopK = async (resume, profile, bank) => {
+  const queryText = `${resume} ${profile.position} ${(profile.keywords || []).join(' ')}`
+
+  const api = await embeddingClient.embedBatch(bank.map(questionText).concat(queryText))
+  let bankVectors
+  let queryVector
+  if (api) {
+    bankVectors = api.vectors.slice(0, bank.length)
+    queryVector = api.vectors[bank.length]
+  } else {
+    bankVectors = bank.map((q) => embed(questionText(q)))
+    queryVector = embed(queryText)
+  }
+
+  const store = new InMemoryVectorStore()
+  bank.forEach((question, i) => store.add(question, bankVectors[i]))
+  const hits = store.search(queryVector, bank.length)
+
+  const byType = {}
+  hits.forEach((hit) => {
+    const type = hit.item.type
+    if (!byType[type]) byType[type] = []
+    byType[type].push(hit)
+  })
+  const selected = Object.values(byType)
+    .flatMap((list) => list.slice(0, TYPE_QUOTA))
+    .map((hit) => ({ ...hit.item, score: hit.score }))
+    .sort((a, b) => a.id - b.id)
+
+  return { selected, hits }
+}
+
+// ======================================================================
+// 认证接口（公开）
+// ======================================================================
+app.post('/api/auth/register', (req, res) => {
+  try {
+    const { username, password, nickname } = req.body || {}
+    const result = authService.register(username, password, nickname)
+    res.json({ message: '注册成功', ...result })
+  } catch (e) {
+    res.status(400).json({ message: e.message })
+  }
+})
+
+app.post('/api/auth/login', (req, res) => {
+  try {
+    const { username, password } = req.body || {}
+    const result = authService.login(username, password)
+    res.json({ message: '登录成功', ...result })
+  } catch (e) {
+    res.status(400).json({ message: e.message })
+  }
+})
+
+// 小程序静默登录：前端 wx.login 拿 code 换 openid，查/建用户后签发自有 JWT
+app.post('/api/auth/wechat-login', async (req, res) => {
+  try {
+    const { code, nickname, avatar } = req.body || {}
+    if (!code) throw new Error('缺少微信登录 code')
+    const result = await authService.loginByWechat(code, nickname, avatar)
+    res.json({ message: '登录成功', ...result })
+  } catch (e) {
+    res.status(400).json({ message: e.message })
+  }
+})
+
+app.get('/api/auth/profile', authRequired, (req, res) => {
+  res.json({ user: authService.getUserProfile(req.user.id) })
+})
+
+// Lv2 骨架自检：核对大模型配置是否就位（不返回 Key 明文）；未配置时前端/联调可据此走规则兜底
+app.get('/api/llm/status', authRequired, (req, res) => {
+  res.json({ ...llmClient.status(), embedding: embeddingClient.status() })
+})
+
+// ======================================================================
+// 任务 1：简历解析 + RAG 选题，创建会话（需登录）
+// ======================================================================
+app.post('/api/interview/start', authRequired, async (req, res) => {
+  const userId = req.user.id
+  const { position, resume } = req.body || {}
+  const sid = createSessionId()
+  const resumeText = typeof resume === 'string' ? resume.trim() : ''
+
+  let profile = DEFAULT_PROFILE
+  let bank = []
+  let retrieved = []
+  let degraded = false
+
+  try {
+    if (!resumeText) {
+      degraded = true
+      profile = { ...DEFAULT_PROFILE, position: (position || '目标岗位').trim() }
+      bank = buildQuestionBank(profile)
+    } else {
+      profile = parseResume(position, resumeText)
+      const allQuestions = buildQuestionBank(profile)
+      const { selected } = await retrieveTopK(resumeText, profile, allQuestions)
+      if (!selected.length) {
+        degraded = true
+        bank = buildQuestionBank(DEFAULT_PROFILE)
+      } else {
+        bank = selected
+        retrieved = selected.map((q) => ({
+          id: q.id,
+          type: q.type,
+          score: q.score,
+          question: q.question,
+        }))
+      }
+    }
+  } catch (error) {
+    console.warn('[RAG] 检索失败，降级使用默认题库：', error.message)
+    degraded = true
+    profile = DEFAULT_PROFILE
+    bank = buildQuestionBank(DEFAULT_PROFILE)
+    retrieved = []
+  }
+
+  const resumeId = sessionService.saveResume({
+    userId,
+    position: profile.position,
+    rawText: resumeText,
+    profile,
+  })
+
+  const state = {
+    profile,
+    index: -1,
+    answers: [],
+    followed: {},
+    probed: {},
+    answeredSet: {},
+    finished: false,
+  }
+  sessionService.createSession({
+    userId,
+    resumeId,
+    position: profile.position,
+    sid,
+    bank,
+    retrieved,
+    degraded,
+    state,
+  })
+
+  const countByType = bank.reduce((acc, q) => {
+    acc[q.type] = (acc[q.type] || 0) + 1
+    return acc
+  }, {})
+
+  res.json({
+    sessionId: sid,
+    profile,
+    bankMeta: countByType,
+    total: bank.length,
+    degraded,
+    retrieved,
+    preview: bank.slice(0, 3).map((q) => ({ type: q.type, question: q.question })),
+  })
+})
+
+// ======================================================================
+// 任务 2：多轮模拟面试（需登录）
+// ======================================================================
+app.post('/api/chat', authRequired, async (req, res) => {
+  const userId = req.user.id
+  const { sessionId, message } = req.body || {}
+  const session = sessionService.getSession(sessionId, userId)
+
+  // Lv2 接入说明：
+  // 选题、是否推进、评分依据仍由规则引擎 + 检索决定；仅在规则判定为「追问」时，
+  // 优先调用 llmClient.generateReply(scene: followUp) 生成更自然的追问话术。
+  // 模型未配置 Key / 超时 / 限流 / 报错时一律返回 null，自动回退下方规则模板，面试不中断。
+  // 下一题原题始终取自检索题库，不交给模型生成，保证题目接地、可控。
+
+  if (!session) {
+    return res.status(404).json({ message: '会话不存在，请先开始面试' })
+  }
+
+  const text = typeof message === 'string' ? message.trim() : ''
+  const state = session.state
+  const current = session.bank[state.index]
+
+  let reply = END_TEXT
+  let finished = true
+  let type = '收尾'
+  let stage = '收尾'
+  let isFollowUp = 0
+  let usedLlm = false
+
+  if (!text) {
+    state.finished = true
+  } else if (state.finished) {
+    reply = END_TEXT
+  } else if (state.index === -1) {
+    // 开场：抛出第一题
+    state.index = 0
+    reply = session.bank[0].question
+    finished = false
+    type = session.bank[0].type
+    stage = session.bank[0].stage
+    sessionService.addMessage({
+      sid: sessionId,
+      userId,
+      role: 'ai',
+      type,
+      stage,
+      content: reply,
+      isFollowUp: 0,
+    })
+  } else {
+    state.answers.push(text)
+    state.answeredSet[state.index] = true
+    sessionService.addMessage({
+      sid: sessionId,
+      userId,
+      role: 'user',
+      type: current?.type || '',
+      stage: current?.stage || '',
+      content: text,
+      isFollowUp: 0,
+    })
+
+    // Lv2：模型追问生成；返回 null（未配置/超时/限流/报错）时回退规则话术
+    // 带入本场最近历史问答作为多轮上下文；当前回答已通过 userAnswer 传入，不重复进 history
+    const recent = sessionService.listRecentMessages(sessionId, 10)
+    const history = recent.filter((m, i) => !(i === recent.length - 1 && m.role === 'user'))
+    const llmFollowUp = () =>
+      llmClient.generateReply({
+        profile: state.profile,
+        scene: 'followUp',
+        question: current?.question || '',
+        userAnswer: text,
+        history,
+      })
+
+    const followUp = (current.followUps || []).find(
+      (f) => !state.followed[state.index] && hitAny(text, f.trigger),
+    )
+
+    if (followUp) {
+      state.followed[state.index] = true
+      const llmReply = await llmFollowUp()
+      reply = llmReply || followUp.question
+      usedLlm = Boolean(llmReply)
+      finished = false
+      type = '追问'
+      stage = `${current.type}追问`
+      isFollowUp = 1
+    } else if (hitAny(text, current.keywords)) {
+      if (state.index + 1 < session.bank.length) {
+        state.index += 1
+        const next = session.bank[state.index]
+        reply = next.question
+        finished = false
+        type = next.type
+        stage = next.stage
+      } else {
+        state.finished = true
+        reply = END_TEXT
+      }
+    } else {
+      if (!state.probed[state.index]) {
+        state.probed[state.index] = true
+        const fallback = '能再具体一点吗？请结合你亲身经历的一个例子，说说当时的做法和最终结果。'
+        const llmReply = await llmFollowUp()
+        reply = llmReply || fallback
+        usedLlm = Boolean(llmReply)
+        finished = false
+        type = '追问'
+        stage = `${current.type}追问`
+        isFollowUp = 1
+      } else if (state.index + 1 < session.bank.length) {
+        state.index += 1
+        const next = session.bank[state.index]
+        reply = next.question
+        finished = false
+        type = next.type
+        stage = next.stage
+      } else {
+        state.finished = true
+        reply = END_TEXT
+      }
+    }
+
+    if (reply !== END_TEXT) {
+      sessionService.addMessage({
+        sid: sessionId,
+        userId,
+        role: 'ai',
+        type,
+        stage,
+        content: reply,
+        isFollowUp,
+      })
+    }
+  }
+
+  state.finished = finished
+  sessionService.saveSessionState(sessionId, state)
+
+  res.json({
+    sessionId,
+    reply,
+    type,
+    stage,
+    index: state.index,
+    total: session.bank.length,
+    answered: Object.keys(state.answeredSet || {}).length,
+    finished,
+    llmUsed: usedLlm,
+  })
+})
+
+// ======================================================================
+// 任务 3：评估报告（需登录）
+// ======================================================================
+const clampScore = (n) => Math.min(95, Math.max(60, Math.round(n)))
+
+const DIMENSION_META = {
+  逻辑表达: {
+    weakness: '回答结构偏松散，观点与论据之间缺少衔接，容易出现想到哪说到哪的情况。',
+    plan: '用 STAR 框架做每日 3 分钟口述练习：情境一句、任务一句、行动三点、结果一个数字。',
+  },
+  专业度: {
+    weakness: '岗位相关的专业细节讲得不够深，缺少工具、方法或流程层面的表述。',
+    plan: '整理岗位 JD 的 5 个关键词，各准备一个能讲 90 秒的真实案例，并补上专业术语。',
+  },
+  项目深度: {
+    weakness: '项目描述停留在「做了什么」，缺少难点、取舍和可量化的结果。',
+    plan: '为每个项目补齐「背景-难点-方案-结果」四要素，重点用数据说明个人贡献。',
+  },
+  抗压能力: {
+    weakness: '面对连续追问时回答变短，缺少正面回应压力场景的具体做法。',
+    plan: '做追问抗压训练：让同伴连续追问 3 次「为什么」，练习先复述问题再分点回答。',
+  },
+}
+
+const buildReport = (session) => {
+  const state = session.state
+  const answers = state.answers || []
+  const all = answers.join('')
+  const avgLength = all.length / Math.max(answers.length, 1)
+  const starHits = ['STAR', '情境', '任务', '行动', '结果'].filter((w) =>
+    all.includes(w),
+  ).length
+  const numberHits = (all.match(/\d+/g) || []).length
+  const profileKeywords = (state.profile && state.profile.keywords) || []
+  const keywordHits = profileKeywords.filter((k) => all.includes(k)).length
+  const followCount = Object.keys(state.followed || {}).length
+  const answeredCount = Object.keys(state.answeredSet || {}).length
+
+  const scores = [
+    { name: '逻辑表达', score: clampScore(62 + avgLength / 4 + starHits * 4) },
+    { name: '专业度', score: clampScore(64 + keywordHits * 5 + answers.length * 2) },
+    { name: '项目深度', score: clampScore(60 + numberHits * 3 + followCount * 3) },
+    { name: '抗压能力', score: clampScore(66 + answers.length * 4 + followCount * 2) },
+  ]
+
+  const sorted = [...scores].sort((a, b) => a.score - b.score)
+  const weaknesses = sorted.slice(0, 2).map((item) => ({
+    name: item.name,
+    title: `${item.name}（${item.score} 分）`,
+    detail: DIMENSION_META[item.name].weakness,
+  }))
+  const plan = sorted.slice(0, 2).map((item) => ({
+    name: item.name,
+    title: `${item.name}提升计划`,
+    detail: DIMENSION_META[item.name].plan,
+  }))
+
+  const summary = `本次模拟面试共回答 ${answeredCount} / ${session.bank.length} 道题，题目由简历向量检索生成${
+    session.degraded ? '（已降级为默认题库）' : ''
+  }${followCount ? `，其中触发 ${followCount} 次追问` : ''}。建议优先补齐「${sorted[0].name}」短板。`
+
+  return {
+    position: (state.profile && state.profile.position) || '',
+    total: session.bank.length,
+    answered: answeredCount,
+    finished: state.finished,
+    degraded: !!session.degraded,
+    retrieved: session.retrieved,
+    scores,
+    weaknesses,
+    plan,
+    summary,
+  }
+}
+
+app.post('/api/report', authRequired, async (req, res) => {
+  const { sessionId } = req.body || {}
+  const session = sessionService.getSession(sessionId, req.user.id)
+  if (!session) {
+    return res.status(404).json({ message: '未找到面试记录，请先完成一次模拟面试' })
+  }
+  const report = buildReport(session)
+
+  // Lv2：模型结合实际回答生成弱点说明与改进建议；评分仍由规则计算。
+  // 任一模型调用失败（未配置/超时/限流/报错）保留规则模板文案，不影响报告生成。
+  try {
+    const answersText = (session.state.answers || []).join('；')
+    const recent = sessionService.listRecentMessages(sessionId, 12)
+    const profile = session.state.profile
+    const position = (profile && profile.position) || '目标岗位'
+
+    await Promise.all(
+      report.weaknesses.map(async (w) => {
+        const comment = await llmClient.generateReply({
+          profile,
+          scene: 'comment',
+          question: `评估维度：${w.name}；目标岗位：${position}。请结合候选人本场回答点评该维度的不足。`,
+          userAnswer: answersText,
+          history: recent,
+        })
+        if (comment) w.detail = comment
+      }),
+    )
+    await Promise.all(
+      report.plan.map(async (p) => {
+        const suggestion = await llmClient.generateReply({
+          profile,
+          scene: 'suggestion',
+          question: `针对「${p.name}」短板，结合目标岗位：${position}，给一条可落地的改进建议。`,
+          userAnswer: answersText,
+          history: recent,
+        })
+        if (suggestion) p.detail = suggestion
+      }),
+    )
+  } catch (e) {
+    console.warn('[LLM] 报告点评/建议生成失败，保留规则模板：', e.message)
+  }
+
+  sessionService.saveReport(sessionId, report)
+  res.json(report)
+})
+
+// 重置会话（删除该场记录）
+app.post('/api/reset', authRequired, (req, res) => {
+  const { sessionId } = req.body || {}
+  if (sessionId) {
+    const db = require('./db').getDb()
+    db.prepare('DELETE FROM interview_messages WHERE session_id=? AND user_id=?').run(
+      sessionId,
+      req.user.id,
+    )
+    db.prepare('DELETE FROM interview_sessions WHERE session_id=? AND user_id=?').run(
+      sessionId,
+      req.user.id,
+    )
+  }
+  res.json({ ok: true })
+})
+
+// 历史场次列表 / 单场明细
+app.get('/api/sessions', authRequired, (req, res) => {
+  res.json({ sessions: sessionService.listSessions(req.user.id) })
+})
+
+app.get('/api/sessions/:sid', authRequired, (req, res) => {
+  const detail = sessionService.getSessionDetail(req.params.sid, req.user.id)
+  if (!detail) return res.status(404).json({ message: '未找到该场面试记录' })
+  res.json(detail)
+})
+
+// ======================================================================
+// 任务 4：岗位推荐（语义扩展双轨制，已去除重复岗位）
+// ======================================================================
+const JOBS = [
+  { name: '销售实习生', skills: ['销售', '客户', '门店', '成交', '沟通', '陈列', '地推', '业绩'], description: '负责门店客户接待、产品讲解与成交转化，达成销售业绩目标。' },
+  { name: '前端开发实习生', skills: ['Vue', 'JavaScript', 'HTML', 'CSS', '前端', '组件', 'TypeScript', 'React'], description: '参与 Web 前端页面开发与组件维护，熟悉 Vue/React 生态。' },
+  { name: '课程顾问', skills: ['课程', '家长', '教育', '转化', '沟通', '销售', '续费', '咨询'], description: '为家长与学员提供课程咨询，完成试听转化与续费跟进。' },
+  { name: '运营实习生', skills: ['运营', '活动', '数据', '文案', '社群', '用户', '增长', '公众号'], description: '负责线上活动策划、社群运营与内容文案，跟踪数据并优化转化。' },
+  { name: 'AI 算法实习生', skills: ['Python', '机器学习', '深度学习', '算法', 'NLP', '大模型', 'PyTorch', 'TensorFlow'], description: '参与 AI 模型训练与调优，熟悉机器学习/深度学习框架。' },
+  { name: '产品经理实习生', skills: ['产品', '需求', '原型', 'Axure', '用户', '调研', 'PRD', '数据分析'], description: '协助产品需求调研、原型设计与项目跟进，输出 PRD 文档。' },
+  { name: '新媒体运营', skills: ['短视频', '抖音', '小红书', '文案', '剪辑', '涨粉', '内容'], description: '负责短视频与图文内容策划、剪辑与发布，提升账号粉丝与互动。' },
+  { name: '后端开发', skills: ['Java', 'Node.js', 'Python', 'SQL', 'API', '数据库', '微服务', '高并发'], description: '负责服务端接口与架构设计。' },
+  { name: '测试工程师', skills: ['测试用例', '自动化测试', 'Selenium', 'Bug', '质量', 'Postman', '接口测试'], description: '保障产品质量，编写测试用例。' },
+  { name: 'UI设计师', skills: ['Figma', 'PS', '交互', '视觉', '排版', '色彩', '原型', 'UI'], description: '负责产品界面的视觉与交互设计。' },
+  { name: '人力资源(HR)', skills: ['招聘', '简历', '面试', '员工关系', '绩效', '培训', '沟通', '人力资源'], description: '负责招聘、培训与员工关系管理。' },
+  { name: '数据分析师', skills: ['Excel', 'SQL', 'Python', '数据', '报表', 'BI', '统计学', '可视化'], description: '负责业务数据的提取、清洗与分析。' },
+  { name: '财务实习生', skills: ['Excel', '财务', '会计', '审计', '报表', '税务', '对账'], description: '协助进行财务核算与对账。' },
+  { name: '行政助理', skills: ['办公软件', '沟通', '会务', '行政', '采购', '组织', '协调'], description: '负责日常行政后勤与会务安排。' },
+]
+
+const semanticMap = {
+  销售: ['客户', '成交', '业绩', '谈判', '沟通', '门店', '地推', '推销', '签单', '促单', '转化', '销售'],
+  前端: ['Vue', 'React', '页面', '跨域', '交互', 'Axios', '组件', 'HTML', 'CSS', 'JavaScript', 'TypeScript', '前端', 'Web', '网页'],
+  产品经理: ['需求', '画图', '原型', '用户', '体验', '逻辑', 'Axure', 'PRD', '调研', '产品', '竞品', '功能'],
+  数据: ['Excel', 'SQL', '分析', '报表', '算法', '统计', 'Python', '机器学习', '数据', '建模', '可视化'],
+  运营: ['活动', '文案', '社群', '用户', '增长', '公众号', '转化', '内容', '运营', '拉新', '留存'],
+  新媒体: ['短视频', '抖音', '小红书', '文案', '剪辑', '涨粉', '内容', '新媒体', '直播', 'B站', '视频号'],
+  AI: ['Python', '机器学习', '深度学习', '算法', 'NLP', '大模型', 'PyTorch', 'TensorFlow', 'AI', 'CV', '模型'],
+  后端: ['Java', 'Node.js', 'Python', 'SQL', 'API', '数据库', 'Spring', '服务端'],
+  测试: ['用例', '自动化', 'Bug', '质量', 'Postman', '接口', '回归'],
+  HR: ['招聘', '简历', '面试', '员工', '绩效', '薪酬', '考勤'],
+  财务: ['会计', '审计', '发票', '对账', '税务', '报表', '报销'],
+  设计: ['Figma', 'PS', 'Sketch', '视觉', '交互', '色彩', '排版', 'UI'],
+  行政: ['办公软件', '沟通', '会务', '行政', '采购', '组织', '协调'],
+  课程: ['课程', '家长', '教育', '转化', '沟通', '销售', '续费', '咨询'],
+}
+
+const DIRECT_WEIGHT = 10
+const ASSOCIATED_WEIGHT = 6
+const MAX_MATCH = 95
+
+app.post('/api/match-jobs', authRequired, (req, res) => {
+  const { resumeText } = req.body || {}
+  const raw = typeof resumeText === 'string' ? resumeText.trim() : ''
+  const text = raw.toLowerCase()
+
+  if (text.length < 20) {
+    const defaults = JOBS.slice(0, 3).map((job) => ({
+      name: job.name,
+      match: 0,
+      reason: '简历内容较少，已为你推荐热门岗位，上传完整简历可获得更精准匹配。',
+      description: job.description,
+    }))
+    return res.json({ jobs: defaults, defaulted: true })
+  }
+
+  const associatedCoreHits = {}
+  for (const [core, words] of Object.entries(semanticMap)) {
+    const hitWords = words.filter((w) => text.includes(w.toLowerCase()))
+    if (hitWords.length > 0) associatedCoreHits[core] = hitWords
+  }
+
+  const matched = JOBS.map((job) => {
+    let directScore = 0
+    let associatedScore = 0
+    const directHits = []
+    const associatedHits = []
+
+    for (const skill of job.skills) {
+      const skillLower = skill.toLowerCase()
+      if (text.includes(skillLower)) {
+        directScore += DIRECT_WEIGHT
+        directHits.push(skill)
+        continue
+      }
+      for (const [core] of Object.entries(semanticMap)) {
+        const coreLower = core.toLowerCase()
+        const isRelated =
+          skillLower === coreLower ||
+          skillLower.includes(coreLower) ||
+          coreLower.includes(skillLower)
+        if (isRelated && associatedCoreHits[core]) {
+          associatedScore += ASSOCIATED_WEIGHT
+          associatedHits.push({ core, words: associatedCoreHits[core] })
+          break
+        }
+      }
+    }
+
+    const totalPossible = job.skills.length * DIRECT_WEIGHT
+    const match = Math.min(
+      MAX_MATCH,
+      Math.round(((directScore + associatedScore) / totalPossible) * 100),
+    )
+
+    let reason
+    if (associatedHits.length > 0) {
+      const allAssocWords = [...new Set(associatedHits.flatMap((h) => h.words))]
+      const cores = [...new Set(associatedHits.map((h) => h.core))]
+      reason = `检测到您简历中有「${allAssocWords.slice(0, 3).join('、')}」等词汇，与「${job.name}」岗位所需的「${cores.slice(0, 2).join('、')}」能力高度契合。`
+      if (directHits.length > 0) reason += `同时直接命中「${directHits.slice(0, 2).join('、')}」等关键词。`
+    } else if (directHits.length > 0) {
+      reason = `你的简历中提到了「${directHits.slice(0, 3).join('、')}」等关键词，与「${job.name}」高度匹配。`
+    } else {
+      reason = `你的简历暂未出现「${job.name}」的核心技能关键词，建议补充相关经历。`
+    }
+
+    return { name: job.name, match, reason, description: job.description }
+  })
+
+  const top = matched.sort((a, b) => b.match - a.match).slice(0, 3)
+  res.json({ jobs: top, defaulted: false })
+})
+
+// ======================================================================
+// PDF 简历上传解析：抽取纯文本返回，前端填入简历框后再走匹配 / 选题
+// ======================================================================
+app.post('/api/resume/parse-pdf', authRequired, (req, res) => {
+  upload.single('file')(req, res, async (err) => {
+    if (err) {
+      return res.status(400).json({ message: err.message || '文件上传失败' })
+    }
+    if (!req.file) {
+      return res.status(400).json({ message: '请选择 PDF 简历文件' })
+    }
+    try {
+      const { text, chars } = await extractPdfText(req.file.buffer)
+      res.json({ text, chars, filename: req.file.originalname })
+    } catch (e) {
+      res.status(400).json({ message: e.message || 'PDF 解析失败，请改用粘贴简历' })
+    }
+  })
+})
+
+// ======================================================================
+// 启动：先初始化数据库，再监听端口
+// ======================================================================
+async function start() {
+  await initDatabase()
+  app.listen(config.port, () => {
+    console.log(`🚀 后端服务已启动：http://localhost:${config.port}`)
+  })
+}
+
+start().catch((e) => {
+  console.error('后端启动失败：', e)
+  process.exit(1)
+})
