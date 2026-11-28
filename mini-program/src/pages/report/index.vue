@@ -99,6 +99,24 @@ const behaviorComment = computed(() => {
   return `${parts.join('；')}。`
 })
 
+// 跨场次对比：有历史场次时展示各维度本场 vs 上场及差值；首场/历史回看无此数据
+const comparison = computed(() => (report.value && report.value.comparison) || null)
+const comparisonRows = computed(() => {
+  const c = comparison.value
+  if (!c || !report.value) return []
+  return report.value.scores.map((s) => ({
+    name: s.name,
+    score: s.score,
+    prev: c.previous ? c.previous[s.name] : null,
+    delta: c.deltas ? c.deltas[s.name] : 0,
+  }))
+})
+const deltaTag = (delta) => {
+  if (delta > 0) return { text: `+${delta}`, cls: 'up' }
+  if (delta < 0) return { text: `${delta}`, cls: 'down' }
+  return { text: '持平', cls: 'flat' }
+}
+
 // 问答回顾组装
 const qaList = computed(() => {
   const messages = report.value && report.value.messages
@@ -235,6 +253,24 @@ onLoad((options) => {
           </view>
           <view class="score-track">
             <view class="score-fill" :style="{ width: item.score + '%', background: scoreColor(item.score) }"></view>
+          </view>
+        </view>
+      </view>
+
+      <!-- 跨场次对比 -->
+      <view v-if="comparison" class="card">
+        <view class="card-title">
+          <view class="title-bar"></view>
+          <view class="title-text">较上一场对比</view>
+          <view class="title-bar"></view>
+        </view>
+        <view v-for="row in comparisonRows" :key="row.name" class="score-row">
+          <view class="score-head">
+            <text class="score-name">{{ row.name }}</text>
+            <text class="score-value">
+              <text v-if="row.prev != null">{{ row.prev }} → {{ row.score }}　</text>
+              <text :class="['delta', deltaTag(row.delta).cls]">{{ deltaTag(row.delta).text }}</text>
+            </text>
           </view>
         </view>
       </view>
@@ -445,6 +481,29 @@ onLoad((options) => {
 .score-fill {
   height: 100%;
   border-radius: 8rpx;
+}
+
+.delta {
+  display: inline-block;
+  padding: 0 12rpx;
+  font-size: 22rpx;
+  line-height: 32rpx;
+  border-radius: 8rpx;
+}
+
+.delta.up {
+  color: #07c160;
+  background: #e8f9f0;
+}
+
+.delta.down {
+  color: #ee6a50;
+  background: #fdeee9;
+}
+
+.delta.flat {
+  color: #969799;
+  background: #f2f3f5;
 }
 
 .behavior-comment {

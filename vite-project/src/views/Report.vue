@@ -171,6 +171,25 @@ const exportReport = () => {
 }
 
 // ----------------------------------------------------------------------
+// 跨场次对比：有历史场次时展示各维度本场 vs 上场及差值；首场/历史回看无此数据
+const comparison = computed(() => (report.value && report.value.comparison) || null)
+const comparisonRows = computed(() => {
+  const c = comparison.value
+  if (!c || !report.value) return []
+  return report.value.scores.map((s) => ({
+    name: s.name,
+    score: s.score,
+    prev: c.previous ? c.previous[s.name] : null,
+    delta: c.deltas ? c.deltas[s.name] : 0,
+  }))
+})
+const deltaTag = (delta) => {
+  if (delta > 0) return { text: `+${delta}`, cls: 'up' }
+  if (delta < 0) return { text: `${delta}`, cls: 'down' }
+  return { text: '持平', cls: 'flat' }
+}
+
+// ----------------------------------------------------------------------
 // 历史回看：把 messages 组装成问答对，底部折叠展示
 // ----------------------------------------------------------------------
 const activeQa = ref([])
@@ -277,6 +296,24 @@ onBeforeUnmount(() => {
           </div>
         </template>
         <div v-else class="card-empty">本场面试未完成，暂无分项得分</div>
+      </div>
+
+      <!-- 跨场次对比 -->
+      <div v-if="comparison" class="card">
+        <div class="card-title">
+          <span class="title-bar"></span>
+          <span class="title-text">较上一场对比</span>
+          <span class="title-bar"></span>
+        </div>
+        <div v-for="row in comparisonRows" :key="row.name" class="dim">
+          <div class="dim-head">
+            <span class="dim-name">{{ row.name }}</span>
+            <span class="dim-score">
+              <template v-if="row.prev != null">{{ row.prev }} → {{ row.score }}　</template>
+              <span :class="['delta', deltaTag(row.delta).cls]">{{ deltaTag(row.delta).text }}</span>
+            </span>
+          </div>
+        </div>
       </div>
 
       <!-- 多模态行为分析 -->
@@ -512,6 +549,29 @@ onBeforeUnmount(() => {
   font-size: 14px;
   font-weight: 600;
   color: #1989fa;
+}
+
+.delta {
+  display: inline-block;
+  padding: 0 6px;
+  font-size: 12px;
+  line-height: 18px;
+  border-radius: 4px;
+}
+
+.delta.up {
+  color: #07c160;
+  background: #e8f9f0;
+}
+
+.delta.down {
+  color: #ee6a50;
+  background: #fdeee9;
+}
+
+.delta.flat {
+  color: #969799;
+  background: #f2f3f5;
 }
 
 /* 多模态行为分析 */

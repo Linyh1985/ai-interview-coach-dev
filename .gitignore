@@ -38,6 +38,8 @@ data/*.db-shm
 # 个人规划 / 简历话术文档（本地保留，不提交 Git）
 AI面试教练项目演进规划.docx
 项目面试讲解稿.md
+# Word 打开文档时产生的临时锁文件
+~$*
 
 # OS files
 .DS_Store

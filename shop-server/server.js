@@ -9,6 +9,7 @@ const config = require('./config')
 const authService = require('./authService')
 const { authRequired } = require('./authMiddleware')
 const sessionService = require('./sessionService')
+const profileService = require('./profileService')
 
 const { parseResume } = require('./resumeParser.js')
 const { buildQuestionBank } = require('./interviewData.js')
@@ -31,6 +32,14 @@ app.use(express.json())
 // ======================================================================
 
 const TYPE_QUOTA = 2
+// 薄弱维度 → 对应题型：长期画像里反复偏弱的维度，下次选题给相关题型加权
+const DIMENSION_TO_TYPES = {
+  专业度: ['技术'],
+  项目深度: ['项目'],
+  抗压能力: ['行为'],
+  逻辑表达: ['行为'],
+}
+const WEAK_TYPE_BOOST = 0.05
 const END_TEXT = '感谢你的回答，今天的面试到此结束，请查看评估报告。'
 
 const DEFAULT_PROFILE = {
@@ -62,8 +71,12 @@ const isSubstantive = (text, question) => {
 const questionText = (q) =>
   `${q.question} ${(q.keywords || []).join(' ')} ${q.type} ${q.stage}`
 
-const retrieveTopK = async (resume, profile, bank) => {
-  const queryText = `${resume} ${profile.position} ${(profile.keywords || []).join(' ')}`
+const retrieveTopK = async (resume, profile, bank, weakDimensions = {}) => {
+  const weakDimNames = Object.keys(weakDimensions || {})
+  const weakTypes = new Set()
+  weakDimNames.forEach((d) => (DIMENSION_TO_TYPES[d] || []).forEach((t) => weakTypes.add(t)))
+  // 检索文本叠加历史薄弱维度，让相关题目更容易被召回
+  const queryText = `${resume} ${profile.position} ${(profile.keywords || []).join(' ')} ${weakDimNames.join(' ')}`
 
   const api = await embeddingClient.embedBatch(bank.map(questionText).concat(queryText))
   let bankVectors
@@ -78,7 +91,13 @@ const retrieveTopK = async (resume, profile, bank) => {
 
   const store = new InMemoryVectorStore()
   bank.forEach((question, i) => store.add(question, bankVectors[i]))
-  const hits = store.search(queryVector, bank.length)
+  const hits = store
+    .search(queryVector, bank.length)
+    .map((hit) =>
+      weakTypes.has(hit.item.type)
+        ? { ...hit, score: Number((hit.score + WEAK_TYPE_BOOST).toFixed(4)) }
+        : hit,
+    )
 
   const byType = {}
   hits.forEach((hit) => {
@@ -152,6 +171,14 @@ app.post('/api/interview/start', authRequired, async (req, res) => {
   let retrieved = []
   let degraded = false
 
+  // 读取长期画像：历史反复偏弱的维度用于本次选题侧重；读取失败回退空画像
+  let memory = { weakDimensions: {} }
+  try {
+    memory = profileService.getProfile(userId)
+  } catch (e) {
+    console.warn('[Memory] 读取长期画像失败，按无历史处理：', e.message)
+  }
+
   try {
     if (!resumeText) {
       degraded = true
@@ -160,7 +187,7 @@ app.post('/api/interview/start', authRequired, async (req, res) => {
     } else {
       profile = parseResume(position, resumeText)
       const allQuestions = buildQuestionBank(profile)
-      const { selected } = await retrieveTopK(resumeText, profile, allQuestions)
+      const { selected } = await retrieveTopK(resumeText, profile, allQuestions, memory.weakDimensions)
       if (!selected.length) {
         degraded = true
         bank = buildQuestionBank(DEFAULT_PROFILE)
@@ -402,7 +429,7 @@ const DIMENSION_META = {
   },
 }
 
-const buildReport = (session) => {
+const buildReport = (session, previousScores) => {
   const state = session.state
   const answers = state.answers || []
   const all = answers.join('')
@@ -413,6 +440,8 @@ const buildReport = (session) => {
   const numberHits = (all.match(/\d+/g) || []).length
   const profileKeywords = (state.profile && state.profile.keywords) || []
   const keywordHits = profileKeywords.filter((k) => all.includes(k)).length
+  // 本场回答未覆盖到的岗位关键词，沉淀进长期画像供下次选题侧重
+  const missingKeywords = profileKeywords.filter((k) => !all.includes(k))
   const followCount = Object.keys(state.followed || {}).length
   const answeredCount = Object.keys(state.answeredSet || {}).length
 
@@ -438,9 +467,31 @@ const buildReport = (session) => {
     detail: DIMENSION_META[item.name].plan,
   }))
 
+  // 跨场次复盘：与上一场各维度分数对比（首场无历史则为 null）
+  let comparison = null
+  if (previousScores && typeof previousScores === 'object') {
+    const deltas = {}
+    scores.forEach((s) => {
+      const prev = previousScores[s.name]
+      if (prev != null) deltas[s.name] = s.score - prev
+    })
+    if (Object.keys(deltas).length) {
+      comparison = {
+        previous: previousScores,
+        deltas,
+        improved: Object.entries(deltas).filter(([, d]) => d > 0).map(([n]) => n),
+        declined: Object.entries(deltas).filter(([, d]) => d < 0).map(([n]) => n),
+      }
+    }
+  }
+
+  const progressNote =
+    comparison && comparison.improved.length
+      ? `较上一场，「${comparison.improved.join('、')}」有所提升。`
+      : ''
   const summary = `本次模拟面试共回答 ${answeredCount} / ${session.bank.length} 道题，题目由简历向量检索生成${
     session.degraded ? '（已降级为默认题库）' : ''
-  }${followCount ? `，其中触发 ${followCount} 次追问` : ''}。建议优先补齐「${sorted[0].name}」短板。`
+  }${followCount ? `，其中触发 ${followCount} 次追问` : ''}。${progressNote}建议优先补齐「${sorted[0].name}」短板。`
 
   return {
     position: (state.profile && state.profile.position) || '',
@@ -452,6 +503,8 @@ const buildReport = (session) => {
     scores,
     weaknesses,
     plan,
+    missingKeywords,
+    comparison,
     summary,
   }
 }
@@ -462,7 +515,9 @@ app.post('/api/report', authRequired, async (req, res) => {
   if (!session) {
     return res.status(404).json({ message: '未找到面试记录，请先完成一次模拟面试' })
   }
-  const report = buildReport(session)
+  // 读取长期画像中的上一场分数，用于跨场次复盘对比；首场无历史则为 null
+  const memory = profileService.getProfile(req.user.id)
+  const report = buildReport(session, memory.lastScores)
 
   // Lv2：模型结合实际回答生成弱点说明与改进建议；评分仍由规则计算。
   // 任一模型调用失败（未配置/超时/限流/报错）保留规则模板文案，不影响报告生成。
@@ -501,6 +556,12 @@ app.post('/api/report', authRequired, async (req, res) => {
   }
 
   sessionService.saveReport(sessionId, report)
+  // 沉淀本场薄弱维度、缺失关键词与分数进长期画像，供下次选题侧重；失败不阻断报告
+  try {
+    profileService.upsertAfterReport(req.user.id, report)
+  } catch (e) {
+    console.warn('[Memory] 长期画像更新失败（不阻断报告）：', e.message)
+  }
   res.json(report)
 })
 

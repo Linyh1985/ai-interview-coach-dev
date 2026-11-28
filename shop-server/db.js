@@ -150,6 +150,19 @@ function createTables(wrapper) {
       created_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
     );
     CREATE INDEX IF NOT EXISTS idx_messages_session ON interview_messages(session_id);
+
+    CREATE TABLE IF NOT EXISTS user_profiles (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL UNIQUE,
+      weak_dimensions TEXT NOT NULL DEFAULT '{}',
+      missing_keywords TEXT NOT NULL DEFAULT '{}',
+      positions TEXT NOT NULL DEFAULT '[]',
+      sessions_count INTEGER NOT NULL DEFAULT 0,
+      last_scores TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now','localtime')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+    );
+    CREATE INDEX IF NOT EXISTS idx_profiles_user ON user_profiles(user_id);
   `)
 }
 
