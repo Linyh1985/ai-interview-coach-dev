@@ -28,6 +28,8 @@ module.exports = {
     // 思考开关：4.7-flash 可 disabled；5.3 系列只能 enabled，思考强度走 reasoningEffort
     thinking: process.env.LLM_THINKING || 'disabled',
     reasoningEffort: process.env.LLM_REASONING_EFFORT || 'low',
+    // Function Calling 工具调用开关：关闭后回退纯文本生成（模型只出文案，不调工具）
+    toolsEnabled: process.env.LLM_TOOLS_ENABLED !== 'false',
   },
   // 真语义向量（embedding）：可与对话模型走不同平台。未单独配置 baseUrl/apiKey 时
   // 回退复用 llm.baseUrl/apiKey；未配置 / 余额不足 / 调用失败时自动回退本地

@@ -18,6 +18,7 @@ const { InMemoryVectorStore } = require('./vectorStore.js')
 const { upload, extractPdfText } = require('./pdfResumeParser')
 const llmClient = require('./llmClient')
 const embeddingClient = require('./embeddingClient')
+const toolRegistry = require('./toolRegistry')
 
 const app = express()
 app.use(cors())
@@ -280,6 +281,7 @@ app.post('/api/chat', authRequired, async (req, res) => {
   let stage = '收尾'
   let isFollowUp = 0
   let usedLlm = false
+  let usedTools = []
 
   if (!text) {
     state.finished = true
@@ -318,14 +320,26 @@ app.post('/api/chat', authRequired, async (req, res) => {
     // 带入本场最近历史问答作为多轮上下文；当前回答已通过 userAnswer 传入，不重复进 history
     const recent = sessionService.listRecentMessages(sessionId, 10)
     const history = recent.filter((m, i) => !(i === recent.length - 1 && m.role === 'user'))
-    const llmFollowUp = () =>
-      llmClient.generateReply({
+    const llmFollowUp = async () => {
+      const base = {
         profile: state.profile,
         scene: 'followUp',
         question: current?.question || '',
         userAnswer: text,
         history,
+      }
+      // 工具开关关闭时回退纯文本生成；开启时走工具闭环：模型调取画像/候选题素材后再组织追问
+      if (!config.llm.toolsEnabled) {
+        const plain = await llmClient.generateReply(base)
+        return plain ? { content: plain, usedTools: [] } : null
+      }
+      return llmClient.generateReplyWithTools({
+        ...base,
+        tools: toolRegistry.TOOL_DEFINITIONS,
+        executeTool: toolRegistry.executeTool,
+        ctx: { userId, session, state },
       })
+    }
 
     const followUp = (current.followUps || []).find(
       (f) => !state.followed[state.index] && hitAny(text, f.trigger),
@@ -333,9 +347,10 @@ app.post('/api/chat', authRequired, async (req, res) => {
 
     if (followUp) {
       state.followed[state.index] = true
-      const llmReply = await llmFollowUp()
-      reply = llmReply || followUp.question
-      usedLlm = Boolean(llmReply)
+      const llmOut = await llmFollowUp()
+      reply = llmOut ? llmOut.content : followUp.question
+      usedLlm = Boolean(llmOut)
+      if (llmOut) usedTools = llmOut.usedTools || []
       finished = false
       type = '追问'
       stage = `${current.type}追问`
@@ -356,9 +371,10 @@ app.post('/api/chat', authRequired, async (req, res) => {
       if (!state.probed[state.index]) {
         state.probed[state.index] = true
         const fallback = '能再具体一点吗？请结合你亲身经历的一个例子，说说当时的做法和最终结果。'
-        const llmReply = await llmFollowUp()
-        reply = llmReply || fallback
-        usedLlm = Boolean(llmReply)
+        const llmOut = await llmFollowUp()
+        reply = llmOut ? llmOut.content : fallback
+        usedLlm = Boolean(llmOut)
+        if (llmOut) usedTools = llmOut.usedTools || []
         finished = false
         type = '追问'
         stage = `${current.type}追问`
@@ -402,6 +418,7 @@ app.post('/api/chat', authRequired, async (req, res) => {
     answered: Object.keys(state.answeredSet || {}).length,
     finished,
     llmUsed: usedLlm,
+    llmTools: usedTools.map((t) => t.name),
   })
 })
 
