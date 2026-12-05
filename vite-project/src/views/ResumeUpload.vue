@@ -16,6 +16,8 @@ const jobs = ref([])
 const matching = ref(false)
 // 「开始模拟面试」按钮 loading
 const starting = ref(false)
+// 面试官人格：tech 技术面 / hr HR 面
+const persona = ref('tech')
 
 // van-uploader 选择文件后回调
 const onFileRead = async (file) => {
@@ -82,6 +84,7 @@ const startInterview = async (job) => {
     const res = await analyzeResume({
       position: job.name,
       resume: resumeText.value,
+      persona: persona.value,
     })
     // 写入 localStorage，供面试页与报告页复用
     localStorage.setItem('interview_session_id', res.sessionId)
@@ -153,6 +156,23 @@ const matchColor = (match) => {
         <span class="title-bar"></span>
         <span class="title-text">推荐岗位</span>
         <span class="title-bar"></span>
+      </div>
+
+      <!-- 面试官人格切换：技术面偏实现细节，HR 面偏动机与协作 -->
+      <div class="persona-row">
+        <span class="persona-label">面试官类型</span>
+        <div class="persona-switch">
+          <div
+            class="persona-item"
+            :class="{ active: persona === 'tech' }"
+            @click="persona = 'tech'"
+          >技术面</div>
+          <div
+            class="persona-item"
+            :class="{ active: persona === 'hr' }"
+            @click="persona = 'hr'"
+          >HR 面</div>
+        </div>
       </div>
 
       <div
@@ -245,6 +265,46 @@ const matchColor = (match) => {
   font-weight: 600;
   color: #323233;
 }
+
+/* 面试官人格切换 */
+.persona-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+  padding: 8px 10px;
+  background: #f7f8fa;
+  border-radius: 8px;
+}
+
+.persona-label {
+  font-size: 13px;
+  color: #646566;
+}
+
+.persona-switch {
+  display: flex;
+  padding: 2px;
+  background: #e9ebef;
+  border-radius: 14px;
+}
+
+.persona-item {
+  min-width: 64px;
+  padding: 5px 12px;
+  font-size: 12px;
+  color: #646566;
+  text-align: center;
+  border-radius: 12px;
+  transition: all 0.2s;
+}
+
+.persona-item.active {
+  background: #1989fa;
+  color: #fff;
+  font-weight: 600;
+}
+
 
 .uploader-box {
   display: flex;
