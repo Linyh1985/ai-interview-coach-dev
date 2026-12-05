@@ -1,9 +1,15 @@
 import axios from 'axios'
 import { getToken, logout } from './auth'
 
-// 统一的后端请求实例，/api 由 Vite 代理到 3000 端口
+// 后端前缀（含 /api）：本地留空默认 /api，由 Vite proxy 转到 3000 端口；
+// 前后端分开部署时在 vite-project/.env.production 里填完整地址，例如
+// VITE_API_BASE_URL=https://your-backend.onrender.com/api
+// 本地与线上共用同一套代码，不需要改任何请求路径。
+export const API_BASE = (import.meta.env.VITE_API_BASE_URL || '/api').replace(/\/+$/, '')
+
+// 统一的后端请求实例
 const aiRequest = axios.create({
-  baseURL: '/api',
+  baseURL: API_BASE,
   timeout: 60000,
   headers: { 'Content-Type': 'application/json' },
 })
@@ -62,7 +68,7 @@ export const chatWithAI = async ({ sessionId, message }) => {
 // axios 不支持流式响应，这里用原生 fetch 读 ReadableStream，按 SSE 的空行切分事件。
 export const chatWithAIStream = async ({ sessionId, message, metric }, handlers = {}) => {
   const token = getToken()
-  const resp = await fetch('/api/chat/stream', {
+  const resp = await fetch(`${API_BASE}/chat/stream`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
