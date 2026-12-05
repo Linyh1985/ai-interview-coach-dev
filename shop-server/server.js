@@ -66,6 +66,40 @@ const authLimiter = rateLimit({
 })
 
 // ======================================================================
+// 并发闸门（免费档适配件）
+// 免费容器只有 0.25 vCPU / 512MB，两个大模型请求同时进来就会 OOM 崩进程。
+// 这里只拦「重请求」（出题 / 对话 / 报告），超出的立刻返回 429 提示，
+// 把「崩溃 503」换成「稍后再试」，前端能正常弹提示而不是白屏。
+// ======================================================================
+const HEAVY_PATHS = ['/api/interview/start', '/api/chat', '/api/chat/stream', '/api/report', '/api/match-jobs', '/api/resume/parse-pdf']
+const MAX_HEAVY_ACTIVE = 2
+let heavyActive = 0
+
+app.use((req, res, next) => {
+  if (req.method !== 'POST') return next()
+  const isHeavy = HEAVY_PATHS.some((p) => req.path === p || req.path.startsWith(p))
+  if (!isHeavy) return next()
+  if (heavyActive >= MAX_HEAVY_ACTIVE) {
+    return res.status(429).json({ message: '当前使用人数较多，请稍等十几秒再试' })
+  }
+  heavyActive += 1
+  let released = false
+  const release = () => {
+    if (released) return
+    released = true
+    heavyActive = Math.max(0, heavyActive - 1)
+  }
+  res.on('finish', release)
+  res.on('close', release)
+  next()
+})
+
+// ======================================================================
+// SSE 连接最长存活时间：防止页面挂起后连接一直占着实例
+// ======================================================================
+const SSE_MAX_MS = 5 * 60 * 1000
+
+// ======================================================================
 // RAG 架构说明（检索 → 生成）
 // 检索（Retrieval）：题库向量化 → 内存向量库余弦 Top-K 检索
 // 对话推进：题目选取、流程状态、四维评分由规则引擎 + 检索控制；外部模型仅生成追问 / 点评 / 建议文案，
@@ -585,6 +619,15 @@ app.post('/api/chat/stream', authRequired, async (req, res) => {
       closed = true
     }
   }
+
+  // 硬超时：一条流最多存活 5 分钟，防止页面挂起后永久占用实例
+  const hardTimer = setTimeout(() => {
+    if (closed || res.writableEnded) return
+    send('done', { timeout: true, finished: false, reply: '', sessionId: sid })
+    closed = true
+    try { res.end() } catch (e) { /* 已断开 */ }
+  }, SSE_MAX_MS)
+  res.on('close', () => clearTimeout(hardTimer))
 
   const state = session.state
   const current = session.bank[state.index]
