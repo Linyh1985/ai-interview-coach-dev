@@ -106,6 +106,11 @@ const isSubstantive = async (text, question) => {
   const must = question.mustKeywords && question.mustKeywords.length
     ? question.mustKeywords
     : question.keywords
+  // 生成式题目只有题干、没有关键词：按回答长度判定，
+  // 否则永远命不中关键词，会在一道题上无限追问
+  if (!must || !must.length) {
+    return String(text).replace(/\s/g, '').length >= 40
+  }
   return semanticMatch.semanticHitAny(text, must)
 }
 
@@ -237,7 +242,7 @@ app.post('/api/interview/start', authRequired, async (req, res) => {
       // 生成失败（未配置 Key / 超时 / 解析失败 / 有效题量不足）回退原有题库检索，主流程不中断
       let generated = null
       try {
-        generated = await generateQuestions({ profile, resumeText, persona, count: 10 })
+        generated = await generateQuestions({ profile, resumeText, persona, count: 8 })
       } catch (e) {
         console.warn('[GenQ] 生成异常，回退题库检索：', (e && e.message) || e)
       }
@@ -622,7 +627,8 @@ app.post('/api/chat/stream', authRequired, async (req, res) => {
     })
 
     const depth = state.followDepth[state.index] || 0
-    const maxDepth = current.generated ? Math.min(3, Math.max(1, plan.length || 3)) : 1
+    // 生成式题最多追 2 层（例子 → 量化），再深会把一场面试拖到二三十轮
+    const maxDepth = current.generated ? 2 : 1
 
     const followUp = depth === 0
       ? (current.followUps || []).find(
