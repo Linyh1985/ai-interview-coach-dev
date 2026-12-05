@@ -21,7 +21,8 @@ async function chatCompletionRaw(messages, opts = {}) {
 
   const baseUrl = llm.baseUrl.replace(/\/+$/, '')
   const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(), llm.timeoutMs)
+  // 允许调用方按场景放宽超时：长文本生成（如整场出题）用全局 15 秒不够
+  const timer = setTimeout(() => controller.abort(), opts.timeoutMs || llm.timeoutMs)
 
   try {
     const bodyPayload = {
