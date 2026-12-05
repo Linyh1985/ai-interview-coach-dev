@@ -461,6 +461,201 @@ app.post('/api/chat', authRequired, async (req, res) => {
 })
 
 // ======================================================================
+// 流式对话：与非流式 /api/chat 共用同一套规则决策
+// 选题推进、追问判定、评分依据仍归规则引擎；模型只负责把已经确定的话术说得更自然。
+// 事件序列：meta（本轮类型与进度）→ delta（文本片段，可多次）→ done（收尾与统计）
+// 模型不可用时 delta 一次性送出规则文案，前端表现与普通接口一致。
+// ======================================================================
+app.post('/api/chat/stream', authRequired, async (req, res) => {
+  const userId = req.user.id
+  const { sessionId, message } = req.body || {}
+
+  if (typeof sessionId !== 'string' || !sessionId.trim()) {
+    return res.status(400).json({ message: '缺少 sessionId' })
+  }
+  const sid = sessionId.trim()
+  const session = sessionService.getSession(sid, userId)
+  if (!session) {
+    return res.status(404).json({ message: '会话不存在，请先开始面试' })
+  }
+  const text = typeof message === 'string' ? message.trim() : ''
+  if (!text) {
+    return res.status(400).json({ message: '回答内容不能为空' })
+  }
+
+  res.status(200)
+  res.setHeader('Content-Type', 'text/event-stream; charset=utf-8')
+  res.setHeader('Cache-Control', 'no-cache, no-transform')
+  res.setHeader('Connection', 'keep-alive')
+  res.setHeader('X-Accel-Buffering', 'no')
+  if (typeof res.flushHeaders === 'function') res.flushHeaders()
+
+  // 客户端可能中途离开（切页、断网），写失败不能影响后续把会话落库
+  let closed = false
+  res.on('close', () => { closed = true })
+  const send = (event, data) => {
+    if (closed) return
+    try {
+      res.write(`event: ${event}\n`)
+      res.write(`data: ${JSON.stringify(data)}\n\n`)
+    } catch (e) {
+      closed = true
+    }
+  }
+
+  const state = session.state
+  const current = session.bank[state.index]
+
+  let reply = END_TEXT
+  let ruleReply = ''
+  let finished = true
+  let type = '收尾'
+  let stage = '收尾'
+  let isFollowUp = 0
+  let usedLlm = false
+  // open 开场 / next 下一题 / follow 触发点追问 / probe 回答过短引导 / end 收尾
+  let action = 'end'
+
+  if (state.finished) {
+    action = 'end'
+    ruleReply = END_TEXT
+  } else if (state.index === -1) {
+    // 开场：抛出第一题，题目原样取自题库，不交给模型生成
+    state.index = 0
+    action = 'open'
+    finished = false
+    type = session.bank[0].type
+    stage = session.bank[0].stage
+    ruleReply = session.bank[0].question
+  } else {
+    state.answers.push(text)
+    state.answeredSet[state.index] = true
+    sessionService.addMessage({
+      sid,
+      userId,
+      role: 'user',
+      type: current?.type || '',
+      stage: current?.stage || '',
+      content: text,
+      isFollowUp: 0,
+    })
+
+    const followUp = (current.followUps || []).find(
+      (f) => !state.followed[state.index] && hitAny(text, f.trigger),
+    )
+
+    if (followUp) {
+      state.followed[state.index] = true
+      action = 'follow'
+      finished = false
+      type = '追问'
+      stage = `${current.type}追问`
+      isFollowUp = 1
+      ruleReply = followUp.question
+    } else if (await isSubstantive(text, current)) {
+      if (state.index + 1 < session.bank.length) {
+        state.index += 1
+        const next = session.bank[state.index]
+        action = 'next'
+        finished = false
+        type = next.type
+        stage = next.stage
+        ruleReply = next.question
+      } else {
+        state.finished = true
+        action = 'end'
+        ruleReply = END_TEXT
+      }
+    } else if (!state.probed[state.index]) {
+      state.probed[state.index] = true
+      action = 'probe'
+      finished = false
+      type = '追问'
+      stage = `${current.type}追问`
+      isFollowUp = 1
+      ruleReply = '能再具体一点吗？请结合你亲身经历的一个例子，说说当时的做法和最终结果。'
+    } else if (state.index + 1 < session.bank.length) {
+      state.index += 1
+      const next = session.bank[state.index]
+      action = 'next'
+      finished = false
+      type = next.type
+      stage = next.stage
+      ruleReply = next.question
+    } else {
+      state.finished = true
+      action = 'end'
+      ruleReply = END_TEXT
+    }
+  }
+
+  send('meta', {
+    type,
+    stage,
+    index: state.index,
+    total: session.bank.length,
+    finished,
+  })
+
+  if (action === 'follow' || action === 'probe') {
+    // 只有追问话术交给模型，且边生成边推送；失败或超时用规则文案补上
+    const recent = sessionService.listRecentMessages(sid, 10)
+    const history = recent.filter((m, i) => !(i === recent.length - 1 && m.role === 'user'))
+    const streamed = await llmClient.generateReplyStream(
+      {
+        profile: state.profile,
+        scene: 'followUp',
+        question: current?.question || '',
+        userAnswer: text,
+        history,
+      },
+      (piece) => send('delta', { text: piece }),
+    )
+
+    if (streamed && streamed.trim()) {
+      reply = streamed.trim()
+      usedLlm = true
+    } else {
+      reply = ruleReply
+      send('delta', { text: reply })
+    }
+  } else {
+    // 开场、下一题、收尾：题库原题直接送出，不需要模型，也不流式
+    reply = ruleReply
+    send('delta', { text: reply })
+  }
+
+  if (reply && reply !== END_TEXT) {
+    sessionService.addMessage({
+      sid,
+      userId,
+      role: 'ai',
+      type,
+      stage,
+      content: reply,
+      isFollowUp,
+    })
+  }
+
+  state.finished = finished
+  sessionService.saveSessionState(sid, state)
+
+  send('done', {
+    sessionId: sid,
+    reply,
+    type,
+    stage,
+    index: state.index,
+    total: session.bank.length,
+    answered: Object.keys(state.answeredSet || {}).length,
+    finished,
+    llmUsed: usedLlm,
+  })
+
+  if (!closed) res.end()
+})
+
+// ======================================================================
 // 任务 3：评估报告（需登录）
 // ======================================================================
 const clampScore = (n) => Math.min(95, Math.max(40, Math.round(n)))

@@ -1,0 +1,48 @@
+# 一条命令起服务：docker compose up -d --build
+# 访问 http://localhost:8080
+# 环境变量从同目录的 .env 读取（参考 .env.compose.example）
+services:
+  backend:
+    build:
+      context: ./shop-server
+    container_name: icw-backend
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+      DB_PATH: /app/data/interview.db
+      JWT_SECRET: ${JWT_SECRET:?请先在 .env 中设置 JWT_SECRET}
+      JWT_EXPIRE: ${JWT_EXPIRE:-7d}
+      WECHAT_APP_ID: ${WECHAT_APP_ID:-}
+      WECHAT_APP_SECRET: ${WECHAT_APP_SECRET:-}
+      LLM_ENABLED: ${LLM_ENABLED:-false}
+      LLM_PROVIDER: ${LLM_PROVIDER:-zhipu}
+      LLM_BASE_URL: ${LLM_BASE_URL:-}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_MODEL: ${LLM_MODEL:-}
+      LLM_TIMEOUT_MS: ${LLM_TIMEOUT_MS:-15000}
+      LLM_TEMPERATURE: ${LLM_TEMPERATURE:-0.7}
+      LLM_MAX_TOKENS: ${LLM_MAX_TOKENS:-1500}
+      LLM_THINKING: ${LLM_THINKING:-disabled}
+      LLM_REASONING_EFFORT: ${LLM_REASONING_EFFORT:-low}
+      LLM_TOOLS_ENABLED: ${LLM_TOOLS_ENABLED:-true}
+      LLM_EMBEDDING_ENABLED: ${LLM_EMBEDDING_ENABLED:-false}
+      LLM_EMBED_BASE_URL: ${LLM_EMBED_BASE_URL:-}
+      LLM_EMBED_API_KEY: ${LLM_EMBED_API_KEY:-}
+      LLM_EMBED_MODEL: ${LLM_EMBED_MODEL:-}
+      LLM_EMBED_TIMEOUT_MS: ${LLM_EMBED_TIMEOUT_MS:-10000}
+    volumes:
+      # 数据库落到宿主机，重建容器不丢数据
+      - ./data:/app/data
+    expose:
+      - "3000"
+
+  web:
+    build:
+      context: ./vite-project
+    container_name: icw-web
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      - "${WEB_PORT:-8080}:80"

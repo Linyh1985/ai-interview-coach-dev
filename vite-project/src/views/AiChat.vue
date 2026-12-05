@@ -1,7 +1,7 @@
 <script setup>
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { chatWithAI, resetSession } from '../utils/ai'
+import { chatWithAIStream, resetSession } from '../utils/ai'
 import { showConfirmDialog, showToast } from 'vant'
 
 const router = useRouter()
@@ -268,6 +268,16 @@ const scrollToBottom = () => {
   if (el) el.scrollTop = el.scrollHeight
 }
 
+// 流式增量密集到达，滚动做轻量节流，避免每个字都触发一次重排
+let scrollTimer = 0
+const scrollSoon = () => {
+  if (scrollTimer) return
+  scrollTimer = setTimeout(() => {
+    scrollTimer = 0
+    scrollToBottom()
+  }, 80)
+}
+
 const sendMessage = async () => {
   const text = inputText.value.trim()
   if (!text || sending.value || progress.value.finished) return
@@ -290,12 +300,35 @@ const sendMessage = async () => {
 
   inputText.value = ''
   sending.value = true
-  messages.value.push({ id: ++msgId, role: 'ai', content: '正在思考中...', loading: true })
+
+  // 流式占位：先放一条空消息，收到增量就地填充，不用等整段生成完
+  const aiIndex = messages.value.length
+  messages.value.push({ id: ++msgId, role: 'ai', content: '', loading: true })
   nextTick(scrollToBottom)
 
   try {
-    const res = await chatWithAI({ sessionId: sessionId.value, message: text })
-    messages.value.pop()
+    const res = await chatWithAIStream(
+      { sessionId: sessionId.value, message: text },
+      {
+        // 进度条随决策结果同步，不等正文结束
+        onMeta: (meta) => {
+          progress.value = {
+            index: meta.index,
+            total: meta.total,
+            type: meta.type,
+            stage: meta.stage,
+            finished: meta.finished,
+          }
+        },
+        onDelta: (piece, full) => {
+          messages.value[aiIndex].content = full
+          messages.value[aiIndex].loading = false
+          scrollSoon()
+        },
+      },
+    )
+    messages.value[aiIndex].content = res.content
+    messages.value[aiIndex].loading = false
     progress.value = {
       index: res.index,
       total: res.total,
@@ -303,14 +336,14 @@ const sendMessage = async () => {
       stage: res.stage,
       finished: res.finished,
     }
-    addMessage('ai', res.content)
     // 面试官刚问完，重新计时
     questionAt = res.finished ? 0 : Date.now()
   } catch (error) {
-    messages.value.pop()
-    addMessage('ai', error.message || 'AI 服务暂时不可用，请稍后再试~')
+    messages.value[aiIndex].content = error.message || 'AI 服务暂时不可用，请稍后再试~'
+    messages.value[aiIndex].loading = false
   } finally {
     sending.value = false
+    nextTick(scrollToBottom)
   }
 }
 
@@ -388,7 +421,7 @@ onMounted(() => {
         <div v-if="msg.role === 'ai'" class="avatar ai-avatar">AI</div>
         <div class="msg-content">
           <div class="bubble" :class="msg.role === 'user' ? 'bubble-user' : 'bubble-ai'">
-            {{ msg.content }}
+            {{ msg.content || (msg.loading ? '正在思考中...' : '') }}
           </div>
         </div>
         <div v-if="msg.role === 'user'" class="avatar user-avatar">我</div>

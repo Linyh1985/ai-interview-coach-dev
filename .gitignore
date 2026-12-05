@@ -29,6 +29,7 @@ yarn-error.log*
 .env
 .env.*
 !.env.example
+!.env.compose.example
 
 # 本地数据库（含账号与会话数据，禁止提交；data/ 下测试样例 PDF 可保留）
 data/*.db

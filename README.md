@@ -10,6 +10,7 @@
 - **四维能力评估**：结合 STAR 结构、数字指标、岗位关键词、追问次数与作答长度（字数仅作轻微贡献并封顶）等行为特征，生成「逻辑表达 / 专业度 / 项目深度 / 抗压能力」评分，配 ECharts 雷达图、弱点分析与针对性练习计划；报告点评与改进建议由模型结合本场回答生成。
 - **跨场次长期记忆**：沉淀用户反复偏弱的维度、高频缺失关键词与历史岗位；下次面试据此对相关题型加权选题，报告自动与上一场各维度分数对比，标出进步与待加强项。
 - **简历解析与岗位推荐**：支持文本简历与中文 PDF 上传抽取；后端按「直接命中 + 语义关联加权」双轨制推荐岗位，可一键用推荐岗位开始面试。
+- **流式对话**：追问话术经 SSE 边生成边下发，首字约 1 秒可见，不需要等整段生成完；连接中断或模型不可用时自动回退规则话术，已生成的内容照常保留。
 - **降级兜底**：简历为空、检索无结果或流程抛错时自动降级到默认题库，保证面试流程一定能走完。
 
 ## 🧰 技术栈
@@ -22,7 +23,9 @@
 | 后端文件解析 | multer（内存接收）+ pdf-parse（中文 PDF 文本抽取） |
 | H5 前端 | Vue 3 + Composition API（`<script setup>`） |
 | H5 UI / 路由 | Vant 4（按需引入）+ Vue Router 4（history 模式） |
-| H5 HTTP | Axios（统一实例、超时控制、错误拦截） |
+| H5 HTTP | Axios（统一实例、超时控制、错误拦截）；流式对话用原生 fetch 读 SSE |
+| 流式传输 | SSE（`text/event-stream`），Nginx 侧关闭代理缓冲 |
+| 容器化 | Docker + docker-compose（后端 Node 镜像、前端 Nginx 镜像） |
 | 小程序 | uni-app（Vue3 + Vite） |
 | 图表可视化 | ECharts 6（按需引入雷达图；小程序端经 uni-echarts 接入） |
 | 向量检索 | 外部向量模型（OpenAI 兼容 `/embeddings`）+ 本地哈希向量兜底；内存向量库余弦 Top-K |
@@ -49,7 +52,8 @@
 │   ├── llmClient.js               # 对话模型封装：文案生成 + 护栏内工具调用闭环（失败回退规则话术）
 │   ├── toolRegistry.js            # 工具注册表：画像读取 / 候选题检索（schema + 执行函数）
 │   ├── llmPrompts.js              # 追问 / 点评 / 建议场景提示词模板
-│   └── pdfResumeParser.js         # 后端 PDF 文本抽取
+│   ├── pdfResumeParser.js         # 后端 PDF 文本抽取
+│   └── Dockerfile                 # 后端镜像（Node + Express）
 │
 ├── vite-project/                  # H5 前端（Vue 3 + Vant）
 │   ├── src/
@@ -58,6 +62,8 @@
 │   │   └── views/                 # Home / ResumeUpload / AiChat / Report / History / Login
 │   ├── .env.development / .env.production
 │   ├── vite.config.js             # 端口 5173 + /api 代理到 3000
+│   ├── nginx.conf                 # 容器内静态托管 + /api 反代（关闭缓冲以支持流式）
+│   ├── Dockerfile                 # 前端构建 + Nginx 运行
 │   └── package.json
 │
 ├── mini-program/                  # 微信小程序（uni-app Vue3）
@@ -68,9 +74,30 @@
 │
 ├── scripts/                      # 回归 / 冒烟 / 探测脚本（见下方说明）
 ├── data/                         # 本地数据库（不提交 Git）+ 测试样例 PDF
+├── docker-compose.yml            # 一条命令起前后端
+├── .env.compose.example          # 容器部署环境变量示例（复制为 .env 后填写）
 ├── .env.example                  # 后端环境变量示例（复制为 .env 后填写）
 └── LICENSE
 ```
+
+## 🐳 容器化部署
+
+不装 Node 环境也能跑，一条命令起前后端。镜像内后端跑 Express，前端由 Nginx 托管静态资源并把 `/api` 反代到后端。
+
+```bash
+# 1. 准备环境变量（JWT_SECRET 必填，后端在 production 下没有默认值）
+cp .env.compose.example .env
+
+# 2. 构建并启动
+docker compose up -d --build
+
+# 3. 访问
+http://localhost:8080
+```
+
+数据库通过 `./data:/app/data` 挂载到宿主机，重建容器不会丢历史记录。Nginx 配置里对 `/api/` 关闭了 `proxy_buffering`，否则 SSE 会被缓存在代理层，逐字效果会退化成整段闪现。
+
+当前机器未安装 Docker，以上命令尚未在本机实跑；前端 `npm run build` 与后端流式接口均已单独验证通过。
 
 ## 🏃 本地运行
 
@@ -116,7 +143,8 @@ npm run dev:mp-weixin
 | GET | `/api/auth/profile` | 当前用户资料（需登录） |
 | GET | `/api/llm/status` | 对话 / 向量模型配置状态自检（不返回 Key 明文） |
 | POST | `/api/interview/start` | 简历解析 + 检索选题，创建会话 |
-| POST | `/api/chat` | 多轮对话与动态追问 |
+| POST | `/api/chat` | 多轮对话与动态追问（一次性返回） |
+| POST | `/api/chat/stream` | 同上，SSE 流式返回：`meta` → `delta`（可多次）→ `done` |
 | POST | `/api/report` | 四维评分、弱点分析与练习计划 |
 | POST | `/api/reset` | 重置当前会话 |
 | GET | `/api/sessions` | 当前用户历史场次列表 |

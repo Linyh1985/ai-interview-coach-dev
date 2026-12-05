@@ -79,6 +79,97 @@ async function chatCompletion(messages, opts = {}) {
   return content ? String(content).trim() : null
 }
 
+// 流式对话补全：边接收边通过 onDelta 回调推送增量文本，返回完整文本。
+// 与非流式共用同一套配置口径：未配置 / 非 200 / 超时 / 解析失败一律返回 null，由调用方回退规则文案。
+// 超时单独放宽，避免首字已经出来、后续仍在生成时被原超时截断。
+async function chatCompletionStream(messages, opts = {}, onDelta = null) {
+  if (!isLlmConfigured()) return null
+
+  const baseUrl = llm.baseUrl.replace(/\/+$/, '')
+  const controller = new AbortController()
+  const limit = opts.timeoutMs || Math.max(llm.timeoutMs * 2, 30000)
+  const timer = setTimeout(() => controller.abort(), limit)
+  // 累积文本提到 try 外：中途超时或断流时，把已经生成的部分交出，而不是整段作废
+  let full = ''
+
+  try {
+    const bodyPayload = {
+      model: llm.model,
+      messages,
+      temperature: opts.temperature ?? llm.temperature,
+      max_tokens: opts.maxTokens ?? llm.maxTokens,
+      stream: true,
+    }
+    if (llm.thinking === 'enabled') {
+      bodyPayload.thinking = { type: 'enabled' }
+      bodyPayload.reasoning_effort = llm.reasoningEffort
+    } else {
+      bodyPayload.thinking = { type: 'disabled' }
+    }
+
+    const resp = await fetch(`${baseUrl}/chat/completions`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'text/event-stream',
+        Authorization: `Bearer ${llm.apiKey}`,
+      },
+      body: JSON.stringify(bodyPayload),
+      signal: controller.signal,
+    })
+
+    if (!resp.ok || !resp.body) {
+      console.warn('[LLM] 流式接口不可用：', resp.status)
+      return null
+    }
+
+    let buffer = ''
+    const decoder = new TextDecoder('utf-8')
+
+    for await (const chunk of resp.body) {
+      buffer += decoder.decode(chunk, { stream: true })
+      const lines = buffer.split('\n')
+      // 最后一段可能是不完整的行，留在缓冲区等下一个 chunk
+      buffer = lines.pop() || ''
+      for (const raw of lines) {
+        const line = raw.trim()
+        if (!line || !line.startsWith('data:')) continue
+        const payload = line.slice(5).trim()
+        if (!payload || payload === '[DONE]') continue
+        let data = null
+        try {
+          data = JSON.parse(payload)
+        } catch (e) {
+          continue
+        }
+        const delta = data && data.choices && data.choices[0] && data.choices[0].delta
+        const piece = delta && typeof delta.content === 'string' ? delta.content : ''
+        if (piece) {
+          full += piece
+          if (typeof onDelta === 'function') onDelta(piece)
+        }
+      }
+    }
+
+    const text = full.trim()
+    return text || null
+  } catch (err) {
+    const reason = err && err.name === 'AbortError' ? '超时' : (err && err.message) || '未知错误'
+    console.warn('[LLM] 流式调用失败，降级规则文案：', reason)
+    // 已经推给前端的内容不能撤回，有部分就用部分，没有才交给规则文案
+    return full.trim() ? full.trim() : null
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+// 高层流式入口：与非流式 generateReply 同一套入参，供追问场景边生成边推送
+async function generateReplyStream(input, onDelta) {
+  if (!isLlmConfigured()) return null
+  const messages = buildMessages(input)
+  return chatCompletionStream(messages, {}, onDelta)
+}
+
 // 从模型文本中剥离 ```json``` 代码块并提取首个 JSON 对象；解析失败返回 null
 function parseJsonBlock(text) {
   if (!text) return null
@@ -183,7 +274,9 @@ module.exports = {
   isLlmConfigured,
   chatCompletion,
   chatCompletionRaw,
+  chatCompletionStream,
   generateReply,
+  generateReplyStream,
   generateStructuredReply,
   generateReplyWithTools,
   status,

@@ -58,6 +58,113 @@ export const chatWithAI = async ({ sessionId, message }) => {
   }
 }
 
+// 任务2（流式）：边接收边渲染。返回结构与 chatWithAI 一致，调用方不必区分两种模式。
+// axios 不支持流式响应，这里用原生 fetch 读 ReadableStream，按 SSE 的空行切分事件。
+export const chatWithAIStream = async ({ sessionId, message }, handlers = {}) => {
+  const token = getToken()
+  const resp = await fetch('/api/chat/stream', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    body: JSON.stringify({ sessionId, message }),
+  })
+
+  // 与 axios 拦截器保持一致的登录态处理
+  if (resp.status === 401) {
+    logout()
+    if (!location.pathname.startsWith('/login')) {
+      location.href = '/login'
+    }
+    throw new Error('登录已过期，请重新登录')
+  }
+
+  if (!resp.ok || !resp.body) {
+    let msg = `请求失败（${resp.status}）`
+    try {
+      const data = await resp.json()
+      if (data && data.message) msg = data.message
+    } catch (e) {
+      // 非 JSON 响应，保留默认文案
+    }
+    throw new Error(msg)
+  }
+
+  const reader = resp.body.getReader()
+  const decoder = new TextDecoder('utf-8')
+  let buffer = ''
+  let pushed = ''
+  let result = null
+
+  const dispatch = (raw) => {
+    const lines = raw.split('\n')
+    let event = 'message'
+    const dataLines = []
+    for (const line of lines) {
+      if (line.startsWith('event:')) event = line.slice(6).trim()
+      else if (line.startsWith('data:')) dataLines.push(line.slice(5).trim())
+    }
+    if (!dataLines.length) return
+    let data = null
+    try {
+      data = JSON.parse(dataLines.join('\n'))
+    } catch (e) {
+      return
+    }
+
+    if (event === 'meta') {
+      if (handlers.onMeta) handlers.onMeta(data)
+    } else if (event === 'delta') {
+      pushed += data.text || ''
+      if (handlers.onDelta) handlers.onDelta(data.text || '', pushed)
+    } else if (event === 'done') {
+      result = data
+    }
+  }
+
+  while (true) {
+    const { done, value } = await reader.read()
+    if (done) break
+    buffer += decoder.decode(value, { stream: true })
+    let idx
+    while ((idx = buffer.indexOf('\n\n')) !== -1) {
+      const raw = buffer.slice(0, idx)
+      buffer = buffer.slice(idx + 2)
+      dispatch(raw)
+    }
+  }
+  if (buffer.trim()) dispatch(buffer)
+
+  // 连接被中途掐断：已经收到的内容照常展示，不让用户白等一场
+  if (!result) {
+    if (pushed) {
+      return {
+        sessionId,
+        content: pushed,
+        type: '',
+        stage: '',
+        index: -1,
+        total: 0,
+        answered: 0,
+        finished: false,
+      }
+    }
+    throw new Error('连接中断，请重试')
+  }
+
+  return {
+    sessionId: result.sessionId || sessionId,
+    content: result.reply || pushed,
+    type: result.type || '',
+    stage: result.stage || '',
+    index: result.index ?? -1,
+    total: result.total || 0,
+    answered: result.answered || 0,
+    finished: Boolean(result.finished),
+  }
+}
+
 // 任务3：评估报告
 export const fetchReport = async (sessionId) => {
   return aiRequest.post('/report', { sessionId })
