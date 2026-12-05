@@ -517,6 +517,8 @@ const sendMessage = async () => {
   nextTick(scrollToBottom)
 
   try {
+    // 本轮流式请求的控制器：离开页面时中止，避免连接一直占着线上实例
+    activeAbort = new AbortController()
     const res = await chatWithAIStream(
       {
         sessionId: sessionId.value,
@@ -549,6 +551,7 @@ const sendMessage = async () => {
           scrollSoon()
         },
       },
+      { signal: activeAbort.signal },
     )
     messages.value[aiIndex].content = res.content
     messages.value[aiIndex].loading = false
@@ -564,6 +567,11 @@ const sendMessage = async () => {
     // 面试官刚问完，重新计时
     questionAt = res.finished ? 0 : Date.now()
   } catch (error) {
+    // 主动中止（切页 / 关闭标签）不算错误，不往对话里塞红字
+    if (error && (error.name === 'AbortError' || /aborted/i.test(error.message || ''))) {
+      messages.value[aiIndex].loading = false
+      return
+    }
     messages.value[aiIndex].content = error.message || 'AI 服务暂时不可用，请稍后再试~'
     messages.value[aiIndex].loading = false
   } finally {
@@ -605,9 +613,14 @@ onMounted(() => {
   }
 })
 
-// 离开页面立刻停掉播报，否则切到报告页还在念题目
+// 离开页面立刻停掉播报，并中止还在跑的流式请求
+let activeAbort = null
 onUnmounted(() => {
   stopSpeaking()
+  if (activeAbort) {
+    try { activeAbort.abort() } catch (e) { /* 已结束 */ }
+    activeAbort = null
+  }
 })
 </script>
 
