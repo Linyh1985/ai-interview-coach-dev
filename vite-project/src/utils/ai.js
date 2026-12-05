@@ -66,7 +66,7 @@ export const chatWithAI = async ({ sessionId, message }) => {
 
 // 任务2（流式）：边接收边渲染。返回结构与 chatWithAI 一致，调用方不必区分两种模式。
 // axios 不支持流式响应，这里用原生 fetch 读 ReadableStream，按 SSE 的空行切分事件。
-export const chatWithAIStream = async ({ sessionId, message, metric }, handlers = {}) => {
+export const chatWithAIStream = async ({ sessionId, message, metric }, handlers = {}, options = {}) => {
   const token = getToken()
   const resp = await fetch(`${API_BASE}/chat/stream`, {
     method: 'POST',
@@ -75,6 +75,7 @@ export const chatWithAIStream = async ({ sessionId, message, metric }, handlers 
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
     },
     body: JSON.stringify({ sessionId, message, metric }),
+    signal: options.signal,
   })
 
   // 与 axios 拦截器保持一致的登录态处理
