@@ -34,10 +34,14 @@ const buildHistoryReport = (detail) => {
     detail.total != null
       ? detail.total
       : Math.max(messages.filter((m) => m.role === 'ai' && !m.isFollowUp).length, answered)
+  const scores = Array.isArray(detail.scores) ? detail.scores : []
+  // speech 兜底：顶层字段缺失时从第五维明细里取，兼容加字段之前生成的历史场次
+  const speechDim = scores.find((s) => s && s.name === '表达流畅度')
   return {
     position: detail.position || '本场面试',
     summary: detail.summary || '本场面试暂未生成总结。',
-    scores: Array.isArray(detail.scores) ? detail.scores : [],
+    scores,
+    speech: detail.speech || (speechDim && speechDim.speech) || null,
     weaknesses: detail.weaknesses || [],
     plan: detail.plan || [],
     comparison: detail.comparison || null,
@@ -305,6 +309,36 @@ onBeforeUnmount(() => {
         <div v-else class="card-empty">本场面试未完成，暂无分项得分</div>
       </div>
 
+      <!-- 语音表达指标：仅在有语音作答时出现，数值由服务端规则计算 -->
+      <div v-if="report.speech" class="card">
+        <div class="card-title">
+          <span class="title-bar"></span>
+          <span class="title-text">语音表达指标</span>
+          <span class="title-bar"></span>
+        </div>
+        <div class="speech-grid">
+          <div class="speech-cell">
+            <div class="speech-value">{{ report.speech.speed }}</div>
+            <div class="speech-label">语速（字/分）</div>
+          </div>
+          <div class="speech-cell">
+            <div class="speech-value">{{ report.speech.pausePerMin }}</div>
+            <div class="speech-label">每分钟停顿（次）</div>
+          </div>
+          <div class="speech-cell">
+            <div class="speech-value">{{ report.speech.avgPauseSec }}</div>
+            <div class="speech-label">平均停顿（秒）</div>
+          </div>
+          <div class="speech-cell">
+            <div class="speech-value">{{ report.speech.fillerDensity }}%</div>
+            <div class="speech-label">填充词占比</div>
+          </div>
+        </div>
+        <div class="speech-note">
+          基于 {{ report.speech.sample }} 条语音作答统计，指标由规则从转写文本与录音时长计算。
+        </div>
+      </div>
+
       <!-- 跨场次对比 -->
       <div v-if="comparison" class="card">
         <div class="card-title">
@@ -323,8 +357,8 @@ onBeforeUnmount(() => {
         </div>
       </div>
 
-      <!-- 多模态行为分析 -->
-      <div class="card">
+      <!-- 多模态行为分析：历史回看且已有语音指标时不再重复，避免「未采集」文案与实际数据打架 -->
+      <div v-if="!isHistory || !report.speech" class="card">
         <div class="card-title">
           <span class="title-bar"></span>
           <span class="title-text">多模态行为分析</span>
@@ -545,6 +579,39 @@ onBeforeUnmount(() => {
   align-items: center;
   justify-content: space-between;
   margin-bottom: 8px;
+}
+
+.speech-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+
+.speech-cell {
+  text-align: center;
+  padding: 10px 4px;
+  background: #f7f8fa;
+  border-radius: 8px;
+}
+
+.speech-value {
+  font-size: 20px;
+  font-weight: 600;
+  color: #1989fa;
+  line-height: 1.2;
+}
+
+.speech-label {
+  margin-top: 4px;
+  font-size: 11px;
+  color: #969799;
+}
+
+.speech-note {
+  margin-top: 10px;
+  font-size: 12px;
+  color: #969799;
+  line-height: 1.5;
 }
 
 .dim-name {

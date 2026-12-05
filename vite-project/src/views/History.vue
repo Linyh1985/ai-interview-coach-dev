@@ -9,11 +9,15 @@ const sessions = ref([])
 const loading = ref(true)
 const errorText = ref('')
 
-// 平均分：scores 为空视为未完成
+// 平均分：scores 为空视为未完成。口径固定为四个核心维度——表达流畅度只在
+// 语音作答时出现，若计入平均，同一个人用文字和用语音会算出不同的总分
+const CORE_DIMENSIONS = ['逻辑表达', '专业度', '项目深度', '抗压能力']
 const averageScore = (scores) => {
   if (!Array.isArray(scores) || !scores.length) return null
-  const sum = scores.reduce((acc, item) => acc + (Number(item.score) || 0), 0)
-  return Math.round(sum / scores.length)
+  const core = scores.filter((item) => CORE_DIMENSIONS.includes(item.name))
+  const list = core.length ? core : scores
+  const sum = list.reduce((acc, item) => acc + (Number(item.score) || 0), 0)
+  return Math.round(sum / list.length)
 }
 
 const loadSessions = async () => {

@@ -20,6 +20,9 @@ const llmClient = require('./llmClient')
 const embeddingClient = require('./embeddingClient')
 const semanticMatch = require('./semanticMatch')
 const toolRegistry = require('./toolRegistry')
+const { computeSpeechMetrics, summarizeSpeech } = require('./speechMetrics')
+const asrClient = require('./asrClient')
+const multer = require('multer')
 
 const app = express()
 
@@ -287,12 +290,29 @@ app.post('/api/interview/start', authRequired, async (req, res) => {
   })
 })
 
+// 语音作答的表达指标：客户端只上报原始数据（录音时长、停顿次数与累计停顿），
+// 字数与填充词由服务端从同一条回答文本重新统计，前端传不进分数。
+// 文字作答或数据不足时返回 null，不占位、不影响其他维度。
+const recordSpeechMetric = (state, text, raw) => {
+  if (!raw || typeof raw !== 'object') return null
+  const metric = computeSpeechMetrics({
+    text,
+    durationSec: Number(raw.durationSec) || 0,
+    pauses: raw.pauses,
+    pauseSec: raw.pauseSec,
+  })
+  if (!metric.valid) return null
+  if (!Array.isArray(state.speechMetrics)) state.speechMetrics = []
+  state.speechMetrics.push(metric)
+  return metric
+}
+
 // ======================================================================
 // 任务 2：多轮模拟面试（需登录）
 // ======================================================================
 app.post('/api/chat', authRequired, async (req, res) => {
   const userId = req.user.id
-  const { sessionId, message } = req.body || {}
+  const { sessionId, message, metric } = req.body || {}
   if (typeof sessionId !== 'string' || !sessionId.trim()) {
     return res.status(400).json({ message: '缺少 sessionId' })
   }
@@ -344,6 +364,7 @@ app.post('/api/chat', authRequired, async (req, res) => {
   } else {
     state.answers.push(text)
     state.answeredSet[state.index] = true
+    recordSpeechMetric(state, text, metric)
     sessionService.addMessage({
       sid: sessionId,
       userId,
@@ -468,7 +489,7 @@ app.post('/api/chat', authRequired, async (req, res) => {
 // ======================================================================
 app.post('/api/chat/stream', authRequired, async (req, res) => {
   const userId = req.user.id
-  const { sessionId, message } = req.body || {}
+  const { sessionId, message, metric } = req.body || {}
 
   if (typeof sessionId !== 'string' || !sessionId.trim()) {
     return res.status(400).json({ message: '缺少 sessionId' })
@@ -530,6 +551,7 @@ app.post('/api/chat/stream', authRequired, async (req, res) => {
   } else {
     state.answers.push(text)
     state.answeredSet[state.index] = true
+    recordSpeechMetric(state, text, metric)
     sessionService.addMessage({
       sid,
       userId,
@@ -656,6 +678,30 @@ app.post('/api/chat/stream', authRequired, async (req, res) => {
 })
 
 // ======================================================================
+// 语音转写（需登录，可选增强通道）
+// 未配置 ASR 或调用失败时返回空文本 + degraded 标记，前端据此回退到浏览器
+// 识别结果或文字输入。这里永远返回 200，避免把答题流程卡在语音环节上。
+// ======================================================================
+const asrUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: config.asr.maxSize, files: 1 },
+})
+
+app.post('/api/asr/transcribe', authRequired, (req, res) => {
+  asrUpload.single('audio')(req, res, async (err) => {
+    if (err) {
+      // 超限、字段名不对、传输中断都归到同一处理：让前端退回文字输入
+      return res.json({ text: '', degraded: true, reason: 'upload_failed' })
+    }
+    if (!req.file || !req.file.buffer || !req.file.buffer.length) {
+      return res.json({ text: '', degraded: true, reason: 'no_audio' })
+    }
+    const result = await asrClient.transcribe(req.file.buffer, req.file.mimetype)
+    res.json(result)
+  })
+})
+
+// ======================================================================
 // 任务 3：评估报告（需登录）
 // ======================================================================
 const clampScore = (n) => Math.min(95, Math.max(40, Math.round(n)))
@@ -680,6 +726,11 @@ const DIMENSION_META = {
     good: '面对连续追问仍持续作答，没有中途中断回答。',
     weakness: '面对连续追问时回答变短，缺少正面回应压力场景的具体做法。',
     plan: '做追问抗压训练：让同伴连续追问 3 次「为什么」，练习先复述问题再分点回答。',
+  },
+  表达流畅度: {
+    good: '作答过程中语速与停顿控制平稳，表达连贯，听感自然。',
+    weakness: '语速与停顿控制不够稳定，出现明显长停顿或口头禅，影响听感。',
+    plan: '用手机录一段 90 秒自我介绍并回放，只统计口头禅个数、超过 2 秒的停顿次数和每分钟字数，逐次把口头禅压到 2 个以内、长停顿压到 1 次以内。',
   },
 }
 
@@ -714,6 +765,12 @@ const buildReport = async (session, previousScores) => {
     { name: '项目深度', score: clampScore(50 + numberHits * 4 + followCount * 4) },
     { name: '抗压能力', score: clampScore(54 + followCount * 3 + answerCount * 2) },
   ]
+
+  // 第五维：表达流畅度。只在存在有效语音作答时出现——文字作答拿不到录音时长
+  // 与停顿数据，凭空给一项分数会让不同场次的总分不可比，因此宁可缺项。
+  // 算分口径与其他四维一致：规则加减后夹到 40-95，模型不参与改分。
+  const speech = summarizeSpeech(state.speechMetrics || [])
+  if (speech) scores.push({ name: '表达流畅度', score: clampScore(speech.score), speech })
 
   const sorted = [...scores].sort((a, b) => a.score - b.score)
   const weaknesses = sorted.slice(0, 2).map((item) => {
@@ -767,6 +824,7 @@ const buildReport = async (session, previousScores) => {
     degraded: !!session.degraded,
     retrieved: session.retrieved,
     scores,
+    speech,
     weaknesses,
     plan,
     missingKeywords,
@@ -798,6 +856,7 @@ app.post('/api/report', authRequired, async (req, res) => {
       degraded: !!session.degraded,
       retrieved: session.retrieved,
       scores: session.scores,
+      speech: (session.scores || []).find((s) => s.name === '表达流畅度')?.speech || null,
       weaknesses: session.weaknesses || [],
       plan: session.plan || [],
       missingKeywords: [],

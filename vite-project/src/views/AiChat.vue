@@ -1,7 +1,7 @@
 <script setup>
-import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { chatWithAIStream, resetSession } from '../utils/ai'
+import { chatWithAIStream, resetSession, transcribeAudio } from '../utils/ai'
 import { showConfirmDialog, showToast } from 'vant'
 
 const router = useRouter()
@@ -62,6 +62,42 @@ const saveMetric = (metric) => {
 }
 
 // ----------------------------------------------------------------------
+// 面试官语音播报：浏览器 speechSynthesis，纯前端能力，不依赖后端与网络。
+// 默认开启，用户可随时关掉恢复纯文字；浏览器不支持时按钮不出现，不影响流程。
+// ----------------------------------------------------------------------
+const TTS_KEY = 'interview_tts_enabled'
+const ttsSupported = typeof window !== 'undefined' && 'speechSynthesis' in window
+const ttsEnabled = ref(ttsSupported && localStorage.getItem(TTS_KEY) !== 'false')
+
+const stopSpeaking = () => {
+  if (!ttsSupported) return
+  window.speechSynthesis.cancel()
+}
+
+// 只播报面试官的话；用户开始答题或切换页面时立刻打断，避免和自己说话叠音
+const speak = (text) => {
+  if (!ttsSupported || !ttsEnabled.value) return
+  const content = (text || '').trim()
+  if (!content) return
+  stopSpeaking()
+  const utter = new SpeechSynthesisUtterance(content)
+  utter.lang = 'zh-CN'
+  utter.rate = 1.05
+  window.speechSynthesis.speak(utter)
+}
+
+const toggleTts = () => {
+  if (!ttsSupported) {
+    showToast('当前浏览器不支持语音播报，请继续使用文字')
+    return
+  }
+  ttsEnabled.value = !ttsEnabled.value
+  localStorage.setItem(TTS_KEY, ttsEnabled.value ? 'true' : 'false')
+  if (!ttsEnabled.value) stopSpeaking()
+  showToast(ttsEnabled.value ? '已开启提问播报' : '已关闭提问播报')
+}
+
+// ----------------------------------------------------------------------
 // 语音输入：浏览器 Web Speech API（H5 兜底）
 // 说明：Chrome 的 Web Speech 实际把音频发往 Google 识别节点，国内网络可能
 //       不可达；运行时一旦判定不可用（网络/权限/设备），自动降级为纯文字输入，
@@ -78,8 +114,31 @@ const micChecked = ref(false) // 是否已成功探测过麦克风
 
 let recognition = null
 const listening = ref(false)
+
+// ----------------------------------------------------------------------
+// 录音上传（按住说话 → 松手 → 回放/重录 → 发送）
+// 音频交给后端转写，后端未配置 ASR 或调用失败时回退到浏览器识别结果；
+// 两者都拿不到文字就提示改用文字输入，不让语音卡住答题。
+// ----------------------------------------------------------------------
+let mediaRecorder = null
+let mediaChunks = []
+let recordStartAt = 0
+let pendingBlob = null
+let pendingUrl = ''
+let holdMode = false // 按住说话流程，识别结束后不自动发送
+const recording = ref(false)
+const sendingAudio = ref(false)
+const pendingAudio = ref(null)
+const recSupported =
+  typeof window !== 'undefined' &&
+  typeof window.MediaRecorder !== 'undefined' &&
+  Boolean(navigator.mediaDevices && navigator.mediaDevices.getUserMedia)
 let speakStartAt = 0
 let voiceThink = null
+// 停顿观测：两次识别结果之间的静默时长超过阈值即记一次停顿
+let lastResultAt = 0
+let pauseCount = 0
+let pauseMs = 0
 // 语音结束后待发送的行为指标，由 sendMessage 消费
 let pendingVoiceMetric = null
 let voiceMode = false
@@ -129,6 +188,9 @@ const createRecognition = () => {
   rec.onstart = () => {
     listening.value = true
     speakStartAt = Date.now()
+    lastResultAt = 0
+    pauseCount = 0
+    pauseMs = 0
     // 从「面试官提问」到「开口说话」的间隔即思考时长
     voiceThink = questionAt
       ? Math.max(1, Math.round((speakStartAt - questionAt) / 1000))
@@ -137,6 +199,13 @@ const createRecognition = () => {
 
   // 最终结果与临时结果分离：临时结果只展示，不参与结束发送
   rec.onresult = (event) => {
+    // 停顿：与上一次识别结果的间隔超过 1.5 秒，记一次可感知的卡顿
+    const now = Date.now()
+    if (lastResultAt && now - lastResultAt > 1500) {
+      pauseCount += 1
+      pauseMs += now - lastResultAt
+    }
+    lastResultAt = now
     let interim = ''
     for (let i = event.resultIndex; i < event.results.length; i += 1) {
       const res = event.results[i]
@@ -172,43 +241,41 @@ const createRecognition = () => {
     const chars = text.replace(/\s/g, '').length
     // 语速：字/分钟
     const speed = chars ? Math.round((chars / duration) * 60) : null
+    // 填充词：只统计纯语气词，避免把「然后」「就是」这类实词误判成口头禅
+    const fillers = (text.match(/[嗯呃额唔啊]/g) || []).length
 
-    pendingVoiceMetric = { think: voiceThink, speed, chars, source: 'voice' }
+    pendingVoiceMetric = {
+      think: voiceThink,
+      speed,
+      chars,
+      durationSec: Number(duration.toFixed(1)),
+      pauses: pauseCount,
+      pauseSec: Math.round(pauseMs / 1000),
+      fillers,
+      source: 'voice',
+    }
     finalTranscript = ''
     interimTranscript = ''
     inputText.value = text
+    // 按住说话流程不自动发送：先回放确认，避免把误识别的半句话直接发出去
+    if (holdMode) {
+      if (pendingAudio.value) pendingAudio.value.transcript = text
+      return
+    }
     if (text) sendMessage()
   }
 
   return rec
 }
 
-const toggleVoice = async () => {
-  if (!speechSupported.value || voiceUnavailable.value) {
-    showToast('当前环境不支持语音输入，请使用文字输入')
-    return
-  }
-  if (listening.value) {
-    if (recognition) recognition.stop()
-    return
-  }
-
-  // 首次使用先探测麦克风权限/设备，避免一进页面就弹授权
-  if (!micChecked.value) {
-    const mic = await ensureMicrophone()
-    if (!mic.ok) {
-      voiceUnavailable.value = true
-      speechSupported.value = false
-      showToast(mic.reason)
-      return
-    }
-    micChecked.value = true
-  }
-
+// 启动浏览器识别：语音链路与录音链路共用，作为后端转写不可用时的兜底文本源
+const startRecognition = () => {
   voiceMode = true
   finalTranscript = ''
   interimTranscript = ''
   inputText.value = ''
+  // 开始作答就掐断播报，否则麦克风会把面试官的声音一起录进去
+  stopSpeaking()
   recognition = createRecognition()
   if (!recognition) {
     voiceMode = false
@@ -221,6 +288,149 @@ const toggleVoice = async () => {
   } catch (error) {
     voiceMode = false
     showToast('语音识别启动失败，请使用文字输入')
+  }
+}
+
+// 麦克风权限探测：首次使用才弹授权，失败即置灰语音入口
+const ensureVoiceReady = async () => {
+  if (micChecked.value) return true
+  const mic = await ensureMicrophone()
+  if (!mic.ok) {
+    voiceUnavailable.value = true
+    speechSupported.value = false
+    showToast(mic.reason)
+    return false
+  }
+  micChecked.value = true
+  return true
+}
+
+// 点击式语音输入：录音能力不可用时保留，保证低端浏览器仍能答题
+const toggleVoice = async () => {
+  if (!speechSupported.value || voiceUnavailable.value) {
+    showToast('当前环境不支持语音输入，请使用文字输入')
+    return
+  }
+  if (listening.value) {
+    if (recognition) recognition.stop()
+    return
+  }
+  if (!(await ensureVoiceReady())) return
+  holdMode = false
+  startRecognition()
+}
+
+// ----------------------------------------------------------------------
+// 按住说话：同时采集音频与识别结果，松手后先回放确认，再决定发送或重录
+// ----------------------------------------------------------------------
+let holdRequested = false // 手指是否仍按着，避免权限弹窗期间松手导致麦克风空转
+const startHold = async () => {
+  if (recording.value || sendingAudio.value || progress.value.finished) return
+  if (!recSupported) {
+    showToast('当前浏览器不支持录音上传，请使用语音输入按钮或文字作答')
+    return
+  }
+  holdRequested = true
+  if (!(await ensureVoiceReady())) {
+    holdRequested = false
+    return
+  }
+  if (!holdRequested) return // 等授权期间已经松手，不再开录
+
+  holdMode = true
+  clearPendingAudio()
+  mediaChunks = []
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+    if (!holdRequested) {
+      // 松手早于授权返回：立刻释放麦克风，不留后台录音
+      stream.getTracks().forEach((t) => t.stop())
+      return
+    }
+    const mime = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4'].find(
+      (t) => window.MediaRecorder.isTypeSupported && window.MediaRecorder.isTypeSupported(t),
+    )
+    mediaRecorder = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined)
+    mediaRecorder.ondataavailable = (e) => {
+      if (e.data && e.data.size) mediaChunks.push(e.data)
+    }
+    mediaRecorder.start()
+    recordStartAt = Date.now()
+    recording.value = true
+    startRecognition()
+  } catch (error) {
+    recording.value = false
+    holdMode = false
+    showToast('录音启动失败，请改用文字输入')
+  }
+}
+
+const stopHold = () => {
+  holdRequested = false
+  if (!recording.value) return
+  recording.value = false
+  const duration = Math.max(1, (Date.now() - recordStartAt) / 1000)
+  const mr = mediaRecorder
+  mediaRecorder = null
+  if (recognition) recognition.stop()
+  if (!mr || mr.state === 'inactive') return
+
+  // 关麦在 onstop 里做，确保最后一段数据已经进 chunks
+  mr.onstop = () => {
+    mr.stream.getTracks().forEach((t) => t.stop())
+    const blob = new Blob(mediaChunks, { type: mr.mimeType || 'audio/webm' })
+    mediaChunks = []
+    if (blob.size < 1024 || duration < 0.8) {
+      showToast('录音太短，请按住说话至少 1 秒')
+      return
+    }
+    pendingBlob = blob
+    if (pendingUrl) URL.revokeObjectURL(pendingUrl)
+    pendingUrl = URL.createObjectURL(blob)
+    pendingAudio.value = { url: pendingUrl, duration: Math.round(duration), transcript: '' }
+  }
+  mr.stop()
+}
+
+const clearPendingAudio = () => {
+  pendingAudio.value = null
+  pendingBlob = null
+  if (pendingUrl) {
+    URL.revokeObjectURL(pendingUrl)
+    pendingUrl = ''
+  }
+  inputText.value = ''
+  pendingVoiceMetric = null
+}
+
+// 发送录音：先向后端要转写文本，拿不到就用浏览器识别结果，两者都空则提示重录
+const sendPendingAudio = async () => {
+  if (!pendingAudio.value || sendingAudio.value) return
+  sendingAudio.value = true
+  try {
+    let text = ''
+    try {
+      const res = await transcribeAudio(pendingBlob, 'answer.webm')
+      text = (res && res.text) || ''
+    } catch (error) {
+      // 接口异常属于预期内降级路径，静默回退到浏览器识别结果
+      text = ''
+    }
+    if (!text) text = (pendingAudio.value.transcript || inputText.value || '').trim()
+    if (!text) {
+      showToast('没识别到内容，请重录或改用文字输入')
+      return
+    }
+    inputText.value = text
+    pendingAudio.value = null
+    pendingBlob = null
+    if (pendingUrl) {
+      URL.revokeObjectURL(pendingUrl)
+      pendingUrl = ''
+    }
+    await sendMessage()
+  } finally {
+    sendingAudio.value = false
   }
 }
 
@@ -308,7 +518,20 @@ const sendMessage = async () => {
 
   try {
     const res = await chatWithAIStream(
-      { sessionId: sessionId.value, message: text },
+      {
+        sessionId: sessionId.value,
+        message: text,
+        // 只上报原始观测值（录音时长、停顿次数与累计停顿）；语速与填充词
+        // 密度由服务端从同一条回答文本重新计算，前端传不进分数
+        metric:
+          metric.source === 'voice'
+            ? {
+                durationSec: metric.durationSec,
+                pauses: metric.pauses,
+                pauseSec: metric.pauseSec,
+              }
+            : undefined,
+      },
       {
         // 进度条随决策结果同步，不等正文结束
         onMeta: (meta) => {
@@ -329,6 +552,8 @@ const sendMessage = async () => {
     )
     messages.value[aiIndex].content = res.content
     messages.value[aiIndex].loading = false
+    // 面试官提问落定后再播报，避免边流式边念造成断句错乱
+    speak(res.content)
     progress.value = {
       index: res.index,
       total: res.total,
@@ -379,6 +604,11 @@ onMounted(() => {
     showToast('当前环境不支持语音输入，已切换为文字模式')
   }
 })
+
+// 离开页面立刻停掉播报，否则切到报告页还在念题目
+onUnmounted(() => {
+  stopSpeaking()
+})
 </script>
 
 <template>
@@ -392,6 +622,13 @@ onMounted(() => {
       <div class="header-right">
         <span class="job-tag">{{ position }}</span>
         <van-button size="mini" type="primary" plain @click="goReport">查看报告</van-button>
+        <van-icon
+          v-if="ttsSupported"
+          name="volume-o"
+          class="clear-icon"
+          :class="{ 'tts-muted': !ttsEnabled }"
+          @click="toggleTts"
+        />
         <van-icon name="replay" class="clear-icon" @click="clearHistory" />
       </div>
     </div>
@@ -428,10 +665,34 @@ onMounted(() => {
       </div>
     </div>
 
+    <!-- 录音回放确认：松手后不直接发送，先试听再决定发送还是重录 -->
+    <div v-if="pendingAudio && !progress.finished" class="audio-preview">
+      <audio :src="pendingAudio.url" controls class="audio-player"></audio>
+      <div class="audio-actions">
+        <span class="audio-duration">{{ pendingAudio.duration }} 秒</span>
+        <van-button size="mini" plain @click="clearPendingAudio">重录</van-button>
+        <van-button size="mini" type="primary" :loading="sendingAudio" @click="sendPendingAudio">
+          发送
+        </van-button>
+      </div>
+    </div>
+
     <!-- 输入 / 报告入口 -->
     <div v-if="!progress.finished" class="input-bar">
       <van-button
-        v-if="speechSupported && !voiceUnavailable"
+        v-if="recSupported"
+        class="voice-btn hold-btn"
+        size="small"
+        :type="recording ? 'danger' : 'default'"
+        @pointerdown.prevent="startHold"
+        @pointerup.prevent="stopHold"
+        @pointerleave="stopHold"
+        @pointercancel="stopHold"
+      >
+        {{ recording ? '松手结束' : '按住说话' }}
+      </van-button>
+      <van-button
+        v-else-if="speechSupported && !voiceUnavailable"
         class="voice-btn"
         size="small"
         :type="listening ? 'danger' : 'default'"
@@ -516,6 +777,11 @@ onMounted(() => {
   font-size: 18px;
   color: #969799;
   cursor: pointer;
+}
+
+/* 播报关闭时图标压暗，一眼能看出当前是静音状态 */
+.tts-muted {
+  opacity: 0.35;
 }
 
 /* 进度 */
@@ -621,6 +887,46 @@ onMounted(() => {
   height: 36px;
   padding: 0;
   border-radius: 50%;
+}
+
+/* 按住说话按钮比圆形图标宽，需要放下四个字 */
+.hold-btn {
+  width: auto;
+  min-width: 72px;
+  padding: 0 10px;
+  border-radius: 18px;
+  font-size: 12px;
+  touch-action: none;
+  user-select: none;
+}
+
+/* 录音回放条 */
+.audio-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  background: #f7f8fa;
+  border-top: 1px solid #f2f3f5;
+  flex-shrink: 0;
+}
+
+.audio-player {
+  width: 100%;
+  height: 34px;
+}
+
+.audio-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.audio-duration {
+  margin-right: auto;
+  font-size: 12px;
+  color: #969799;
 }
 
 .msg-input {

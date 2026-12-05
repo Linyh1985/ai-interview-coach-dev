@@ -162,6 +162,10 @@ function getSessionDetail(sid, userId) {
     total: session.bank.length,
     answered: Object.keys((session.state && session.state.answeredSet) || {}).length,
     scores: session.scores,
+    // 语音表达指标：与 /api/report 保持一致，历史回看与直接生成报告拿到同一份数据。
+    // 旧场次的 scores 里已带 speech 维度明细，这里同样能取到，不需要回填数据。
+    speech:
+      (session.scores || []).find((s) => s && s.name === '表达流畅度')?.speech || null,
     weaknesses: session.weaknesses,
     plan: session.plan,
     comparison: session.comparison,

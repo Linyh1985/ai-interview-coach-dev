@@ -54,4 +54,15 @@ module.exports = {
     dimensions: Number(process.env.LLM_EMBED_DIMENSIONS || 0),
     timeoutMs: Number(process.env.LLM_EMBED_TIMEOUT_MS || 10000),
   },
+  // 语音转写（ASR）：可选增强通道。刻意不复用 llm 的 baseUrl/apiKey——
+  // 多数对话模型平台不提供 /audio/transcriptions，复用会让每次录音都白等一次超时。
+  // 未显式配置 ASR_BASE_URL 与 ASR_API_KEY 时直接返回空文本，前端自动回退。
+  asr: {
+    baseUrl: process.env.ASR_BASE_URL || '',
+    apiKey: process.env.ASR_API_KEY || '',
+    model: process.env.ASR_MODEL || 'whisper-1',
+    timeoutMs: Number(process.env.ASR_TIMEOUT_MS || 20000),
+    // 单条作答录音上限，超过直接拒收并让前端回退文字输入
+    maxSize: Number(process.env.ASR_MAX_SIZE || 10 * 1024 * 1024),
+  },
 }

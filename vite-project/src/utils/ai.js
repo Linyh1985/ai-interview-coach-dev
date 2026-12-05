@@ -60,7 +60,7 @@ export const chatWithAI = async ({ sessionId, message }) => {
 
 // 任务2（流式）：边接收边渲染。返回结构与 chatWithAI 一致，调用方不必区分两种模式。
 // axios 不支持流式响应，这里用原生 fetch 读 ReadableStream，按 SSE 的空行切分事件。
-export const chatWithAIStream = async ({ sessionId, message }, handlers = {}) => {
+export const chatWithAIStream = async ({ sessionId, message, metric }, handlers = {}) => {
   const token = getToken()
   const resp = await fetch('/api/chat/stream', {
     method: 'POST',
@@ -68,7 +68,7 @@ export const chatWithAIStream = async ({ sessionId, message }, handlers = {}) =>
       'Content-Type': 'application/json',
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
     },
-    body: JSON.stringify({ sessionId, message }),
+    body: JSON.stringify({ sessionId, message, metric }),
   })
 
   // 与 axios 拦截器保持一致的登录态处理
@@ -183,6 +183,17 @@ export const matchJobs = async ({ resumeText }) => {
 // 历史场次列表 / 单场明细
 export const listSessions = () => aiRequest.get('/sessions')
 export const getSessionDetail = (sid) => aiRequest.get(`/sessions/${sid}`)
+
+// 上传一条作答录音换取转写文本。后端未配置 ASR 或调用失败时返回空 text
+// 与 degraded=true，调用方据此回退到浏览器识别结果，不阻断答题
+export const transcribeAudio = (blob, filename = 'answer.webm') => {
+  const form = new FormData()
+  form.append('audio', blob, filename)
+  return aiRequest.post('/asr/transcribe', form, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+    timeout: 25000,
+  })
+}
 
 // 上传 PDF 简历，后端抽取纯文本返回 { text, chars, filename }
 // FormData 由浏览器自动设置带 boundary 的 multipart Content-Type
