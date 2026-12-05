@@ -10,6 +10,16 @@ const { buildMessages } = require('./llmPrompts')
 
 const llm = config.llm
 
+// 最近一次调用失败的原因（只留最近 3 条，便于线上排查时直接从 /api/llm/status 读出）
+const recentErrors = []
+function recordError(scope, detail) {
+  recentErrors.push({ at: new Date().toISOString(), scope, detail: String(detail).slice(0, 300) })
+  if (recentErrors.length > 3) recentErrors.shift()
+}
+function getRecentErrors() {
+  return recentErrors.slice()
+}
+
 // 是否已具备真实调用条件
 function isLlmConfigured() {
   return Boolean(llm.enabled && llm.apiKey && llm.baseUrl && llm.model)
@@ -55,7 +65,10 @@ async function chatCompletionRaw(messages, opts = {}) {
     })
 
     if (!resp.ok) {
+      let snippet = ''
+      try { snippet = (await resp.text()).slice(0, 200) } catch (e) { /* 忽略 */ }
       console.warn('[LLM] 接口返回非 200：', resp.status)
+      recordError('http', `${resp.status} ${snippet}`)
       return null
     }
     const data = await resp.json()
@@ -66,7 +79,9 @@ async function chatCompletionRaw(messages, opts = {}) {
     return { message, finishReason: finishReason || '' }
   } catch (err) {
     const reason = err && err.name === 'AbortError' ? '超时' : (err && err.message) || '未知错误'
+    const cause = err && err.cause ? ` | cause: ${err.cause.code || err.cause.message || err.cause}` : ''
     console.warn('[LLM] 调用失败，降级规则引擎：', reason)
+    recordError('fetch', reason + cause)
     return null
   } finally {
     clearTimeout(timer)
@@ -281,4 +296,5 @@ module.exports = {
   generateStructuredReply,
   generateReplyWithTools,
   status,
+  getRecentErrors,
 }
