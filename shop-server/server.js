@@ -236,7 +236,7 @@ app.get('/api/auth/profile', authRequired, (req, res) => {
 
 // Lv2 骨架自检：核对大模型配置是否就位（不返回 Key 明文）；未配置时前端/联调可据此走规则兜底
 app.get('/api/llm/status', authRequired, (req, res) => {
-  res.json({ ...llmClient.status(), embedding: embeddingClient.status() })
+  res.json({ ...llmClient.status(), embedding: embeddingClient.status(), recentErrors: llmClient.getRecentErrors() })
 })
 
 // ======================================================================
