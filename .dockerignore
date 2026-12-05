@@ -1,0 +1,11 @@
+node_modules
+**/node_modules
+.git
+data
+vite-project
+mini-program
+scripts
+*.log
+.env
+.env.*
+!.env.example
