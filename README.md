@@ -103,21 +103,43 @@ http://localhost:8080
 
 当前机器未安装 Docker，以上命令尚未在本机实跑；前端 `npm run build` 与后端流式接口均已单独验证通过。
 
-## ☁️ 前后端分开部署
+## ☁️ 线上部署
 
-前端与后端不同域时，前端需要在构建时知道后端地址，否则 `/api` 会打到静态站自己。
+当前已部署的一套环境：
 
-1. 后端按 `shop-server/.env.example` 配置环境变量，至少要有 `JWT_SECRET`、`NODE_ENV=production`、`CORS_ORIGIN`（填前端域名，多个用逗号分隔）。`PORT` 由平台注入，代码已优先读取。
-2. 前端构建前把 `VITE_API_BASE_URL` 改成后端地址（含 `/api`，不要带结尾斜杠）：
+| 端 | 地址 | 平台 |
+| --- | --- | --- |
+| H5 前端 | https://linyh1985.github.io/ | GitHub Pages（静态） |
+| 后端 API | https://ai-interview-coach-dev-18717.containers.snapdeploy.app | SnapDeploy（容器，免费档） |
 
-```bash
-# vite-project/.env.production
-VITE_API_BASE_URL=https://your-backend.onrender.com/api
+### 后端部署（SnapDeploy）
+
+1. 连接仓库 `Linyh1985/ai-interview-coach-dev`，分支 `main`，Dockerfile 用仓库根的 `Dockerfile`，端口 `3000`。
+2. 环境变量至少 8 条：`JWT_SECRET`、`LLM_BASE_URL`、`LLM_API_KEY`、`LLM_MODEL`、`LLM_EMBED_BASE_URL`、`LLM_EMBED_API_KEY`、`LLM_EMBED_MODEL`、`CORS_ORIGIN=*`。
+3. 平台若提示「检测到的服务依赖关系 → PostgreSQL」，选「我使用的是外部/托管的 PostgreSQL」即可跳过，**不要购买附加组件**——项目用的是 sql.js 文件数据库，没有任何 Postgres 驱动。
+
+### 前端部署（GitHub Pages）
+
+```powershell
+cd vite-project
+$env:VITE_API_BASE_URL='https://ai-interview-coach-dev-18717.containers.snapdeploy.app/api'
+npm run build
 ```
 
-3. 构建 `npm run build`，把 `dist/` 作为静态站点发布。Vue Router 是 history 模式，静态站需要把未命中的路径回写到 `index.html`，否则刷新 `/report` 会 404。
+把 `dist/` 内容推到 `linyh1985.github.io` 仓库的 `main` 分支。根目录必须带两样东西：
 
-两点需要提前知道：sql.js 是内存数据库 + 文件落盘，没有持久磁盘的免费平台在重启后会清空数据；免费实例通常会在无流量时休眠，冷启动约 30–50 秒。
+- `.nojekyll`：禁用 Jekyll，否则 `_` 开头的资源目录会被忽略；
+- `404.html`：直接从 `index.html` 复制一份，兜底 Vue Router 的 history 路由，否则直接打开 `/report` 这类路径会 404。
+
+### 免费档的两个限制
+
+1. **容器会休眠**：15 分钟无访问后休眠，冷启动 60–90 秒，期间接口返回 503，前端首次请求要等一会儿。
+2. **重启会清空数据**：免费档没有持久卷，`/app/data/interview.db` 随容器重建重置，账号、历史会话、报告全部丢失。演示前先注册好账号，要留档的报告当场点「导出 PDF」。
+
+### 重新部署
+
+- 改后端：推 `main` 分支后在 SnapDeploy 点重新部署（免费档每天 10 次额度，失败的构建也计入）。
+- 改前端：重新 `npm run build`，把新的 `dist/` 推到 `linyh1985.github.io` 仓库。
 
 ## 🏃 本地运行
 
