@@ -125,7 +125,8 @@ async function generateQuestions({ profile, resumeText, persona = 'tech', count 
     console.warn('[GenQ] 有效题目不足 8 道（' + list.length + '），回退题库')
     return null
   }
-  return list.slice(0, 12)
+  // 模型可能多给几道，按请求数量截断，避免一场面试轮次过长
+  return list.slice(0, want)
 }
 
 module.exports = { generateQuestions, PERSONA_TEXT }
