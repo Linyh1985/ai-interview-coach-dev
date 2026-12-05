@@ -13,6 +13,7 @@ const profileService = require('./profileService')
 
 const { parseResume } = require('./resumeParser.js')
 const { buildQuestionBank } = require('./interviewData.js')
+const { generateQuestions } = require('./questionGenerator.js')
 const { embed } = require('./embedding.js')
 const { InMemoryVectorStore } = require('./vectorStore.js')
 const { upload, extractPdfText } = require('./pdfResumeParser')
@@ -204,7 +205,8 @@ app.get('/api/llm/status', authRequired, (req, res) => {
 // ======================================================================
 app.post('/api/interview/start', authRequired, async (req, res) => {
   const userId = req.user.id
-  const { position, resume } = req.body || {}
+  const { position, resume, persona: rawPersona } = req.body || {}
+  const persona = rawPersona === 'hr' ? 'hr' : 'tech'
   const sid = createSessionId()
   const resumeText = typeof resume === 'string' ? resume.trim() : ''
 
@@ -212,6 +214,7 @@ app.post('/api/interview/start', authRequired, async (req, res) => {
   let bank = []
   let retrieved = []
   let degraded = false
+  let genSource = 'bank'
 
   // 读取长期画像：历史反复偏弱的维度用于本次选题侧重；读取失败回退空画像
   let memory = { weakDimensions: {} }
@@ -224,23 +227,45 @@ app.post('/api/interview/start', authRequired, async (req, res) => {
   try {
     if (!resumeText) {
       degraded = true
-      profile = { ...DEFAULT_PROFILE, position: (position || '目标岗位').trim() }
+      profile = { ...DEFAULT_PROFILE, position: (position || '目标岗位').trim(), persona }
       bank = buildQuestionBank(profile)
     } else {
       profile = parseResume(position, resumeText)
-      const allQuestions = buildQuestionBank(profile)
-      const { selected } = await retrieveTopK(resumeText, profile, allQuestions, memory.weakDimensions)
-      if (!selected.length) {
-        degraded = true
-        bank = buildQuestionBank(DEFAULT_PROFILE)
-      } else {
-        bank = selected
-        retrieved = selected.map((q) => ({
+      profile.persona = persona
+
+      // B 阶段：优先按简历生成 8–12 道题（带三档追问方向）；
+      // 生成失败（未配置 Key / 超时 / 解析失败 / 有效题量不足）回退原有题库检索，主流程不中断
+      let generated = null
+      try {
+        generated = await generateQuestions({ profile, resumeText, persona, count: 10 })
+      } catch (e) {
+        console.warn('[GenQ] 生成异常，回退题库检索：', (e && e.message) || e)
+      }
+
+      if (generated && generated.length) {
+        bank = generated
+        retrieved = generated.map((q) => ({
           id: q.id,
           type: q.type,
-          score: q.score,
+          score: null,
           question: q.question,
         }))
+        genSource = 'llm'
+      } else {
+        const allQuestions = buildQuestionBank(profile)
+        const { selected } = await retrieveTopK(resumeText, profile, allQuestions, memory.weakDimensions)
+        if (!selected.length) {
+          degraded = true
+          bank = buildQuestionBank(DEFAULT_PROFILE)
+        } else {
+          bank = selected
+          retrieved = selected.map((q) => ({
+            id: q.id,
+            type: q.type,
+            score: q.score,
+            question: q.question,
+          }))
+        }
       }
     }
   } catch (error) {
@@ -260,10 +285,12 @@ app.post('/api/interview/start', authRequired, async (req, res) => {
 
   const state = {
     profile,
+    persona,
     index: -1,
     answers: [],
     followed: {},
     probed: {},
+    followDepth: {},
     answeredSet: {},
     finished: false,
   }
@@ -286,6 +313,8 @@ app.post('/api/interview/start', authRequired, async (req, res) => {
   res.json({
     sessionId: sid,
     profile,
+    persona,
+    genSource,
     bankMeta: countByType,
     total: bank.length,
     degraded,
@@ -309,6 +338,30 @@ const recordSpeechMetric = (state, text, raw) => {
   if (!Array.isArray(state.speechMetrics)) state.speechMetrics = []
   state.speechMetrics.push(metric)
   return metric
+}
+
+// ======================================================================
+// 三档追问（B 阶段）
+// 题库题沿用 1 层追问；生成式题最多 3 层：具体例子 → 量化结果 → 反思权衡。
+// 判定只看回答文本本身，不额外调用模型，避免每轮多一次请求。
+// ======================================================================
+const PROBE_TEXT = [
+  '能再具体一点吗？请结合你亲身经历的一个例子，说说当时的做法和最终结果。',
+  '这件事有没有可量化的结果？比如处理了多少数据、耗时缩短了多少、指标前后变化是多少。',
+  '如果重做一次，你会在哪个环节改进？为什么？',
+]
+
+const pickProbeDepth = (text, depth, maxDepth) => {
+  if (depth >= maxDepth) return 0
+  const len = String(text || '').replace(/\s/g, '').length
+  const hasNumber = /\d/.test(text || '')
+  // 回答过短：继续要细节
+  if (len < 60) return depth + 1
+  // 第一层：回答有一定长度但没有任何数字，要求量化
+  if (depth === 0 && !hasNumber && len < 200) return depth + 1
+  // 第二层：仍然没有数字，继续要求量化结果
+  if (depth === 1 && !hasNumber) return depth + 1
+  return 0
 }
 
 // ======================================================================
@@ -541,6 +594,8 @@ app.post('/api/chat/stream', authRequired, async (req, res) => {
   // open 开场 / next 下一题 / follow 触发点追问 / probe 回答过短引导 / end 收尾
   let action = 'end'
 
+  const plan = (current && current.followPlan) || []
+
   if (state.finished) {
     action = 'end'
     ruleReply = END_TEXT
@@ -566,18 +621,33 @@ app.post('/api/chat/stream', authRequired, async (req, res) => {
       isFollowUp: 0,
     })
 
-    const followUp = (current.followUps || []).find(
-      (f) => !state.followed[state.index] && hitAny(text, f.trigger),
-    )
+    const depth = state.followDepth[state.index] || 0
+    const maxDepth = current.generated ? Math.min(3, Math.max(1, plan.length || 3)) : 1
+
+    const followUp = depth === 0
+      ? (current.followUps || []).find(
+          (f) => !state.followed[state.index] && hitAny(text, f.trigger),
+        )
+      : null
+    const nextDepth = pickProbeDepth(text, depth, maxDepth)
 
     if (followUp) {
       state.followed[state.index] = true
+      state.followDepth[state.index] = 1
       action = 'follow'
       finished = false
       type = '追问'
       stage = `${current.type}追问`
       isFollowUp = 1
       ruleReply = followUp.question
+    } else if (nextDepth) {
+      state.followDepth[state.index] = nextDepth
+      action = 'probe'
+      finished = false
+      type = '追问'
+      stage = `${current.type}追问`
+      isFollowUp = 1
+      ruleReply = PROBE_TEXT[Math.min(nextDepth - 1, PROBE_TEXT.length - 1)]
     } else if (await isSubstantive(text, current)) {
       if (state.index + 1 < session.bank.length) {
         state.index += 1
@@ -592,14 +662,14 @@ app.post('/api/chat/stream', authRequired, async (req, res) => {
         action = 'end'
         ruleReply = END_TEXT
       }
-    } else if (!state.probed[state.index]) {
-      state.probed[state.index] = true
+    } else if (depth < maxDepth) {
+      state.followDepth[state.index] = depth + 1
       action = 'probe'
       finished = false
       type = '追问'
       stage = `${current.type}追问`
       isFollowUp = 1
-      ruleReply = '能再具体一点吗？请结合你亲身经历的一个例子，说说当时的做法和最终结果。'
+      ruleReply = PROBE_TEXT[Math.min(depth, PROBE_TEXT.length - 1)]
     } else if (state.index + 1 < session.bank.length) {
       state.index += 1
       const next = session.bank[state.index]
@@ -634,6 +704,9 @@ app.post('/api/chat/stream', authRequired, async (req, res) => {
         question: current?.question || '',
         userAnswer: text,
         history,
+        followPlan: plan.length
+          ? plan[Math.min(Math.max(0, (nextDepth || depth + 1) - 1), plan.length - 1)]
+          : '',
       },
       (piece) => send('delta', { text: piece }),
     )
@@ -671,6 +744,7 @@ app.post('/api/chat/stream', authRequired, async (req, res) => {
     reply,
     type,
     stage,
+    isFollowUp,
     index: state.index,
     total: session.bank.length,
     answered: Object.keys(state.answeredSet || {}).length,
