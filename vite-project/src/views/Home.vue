@@ -22,6 +22,8 @@ const handleLogout = () => {
 // 表单：目标岗位 + 简历简述
 const formData = reactive({ position: '', resume: '' })
 const loading = ref(false)
+// 面试官人格：tech 技术面 / hr HR 面
+const persona = ref('tech')
 // 任务1 产出的岗位画像与题库信息
 const profile = ref(null)
 const bankMeta = ref({})
@@ -41,7 +43,7 @@ const handleAnalyze = async () => {
 
   loading.value = true
   try {
-    const res = await analyzeResume({ position, resume })
+    const res = await analyzeResume({ position, resume, persona: persona.value })
     sessionId.value = res.sessionId
     profile.value = res.profile
     bankMeta.value = res.bankMeta
@@ -116,6 +118,23 @@ const startInterview = () => {
         maxlength="500"
         show-word-limit
       />
+
+      <!-- 面试官人格切换 -->
+      <div class="persona-row">
+        <span class="persona-label">面试官类型</span>
+        <div class="persona-switch">
+          <div
+            class="persona-item"
+            :class="{ active: persona === 'tech' }"
+            @click="persona = 'tech'"
+          >技术面</div>
+          <div
+            class="persona-item"
+            :class="{ active: persona === 'hr' }"
+            @click="persona = 'hr'"
+          >HR 面</div>
+        </div>
+      </div>
 
       <div class="submit-wrap">
         <van-button
@@ -268,6 +287,45 @@ const startInterview = () => {
 
 .submit-wrap {
   padding: 12px 16px 0;
+}
+
+/* 面试官人格切换 */
+.persona-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 4px 16px 8px;
+  padding: 8px 10px;
+  background: #f7f8fa;
+  border-radius: 8px;
+}
+
+.persona-label {
+  font-size: 13px;
+  color: #646566;
+}
+
+.persona-switch {
+  display: flex;
+  padding: 2px;
+  background: #e9ebef;
+  border-radius: 14px;
+}
+
+.persona-item {
+  min-width: 64px;
+  padding: 5px 12px;
+  font-size: 12px;
+  color: #646566;
+  text-align: center;
+  border-radius: 12px;
+  transition: all 0.2s;
+}
+
+.persona-item.active {
+  background: #1989fa;
+  color: #fff;
+  font-weight: 600;
 }
 
 .submit-wrap :deep(.van-button),
