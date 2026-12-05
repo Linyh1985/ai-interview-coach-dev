@@ -27,9 +27,13 @@ const multer = require('multer')
 const app = express()
 
 // CORS：开发环境放开；生产环境按 CORS_ORIGIN 白名单（逗号分隔），未配置则不允许跨域
+// CORS_ORIGIN=* 表示放开所有来源（演示期用，上线后应换成具体前端域名）
+const rawCorsOrigin = (process.env.CORS_ORIGIN || '').trim()
 const corsOrigin = config.isProd
-  ? process.env.CORS_ORIGIN
-    ? process.env.CORS_ORIGIN.split(',').map((s) => s.trim())
+  ? rawCorsOrigin
+    ? rawCorsOrigin === '*'
+      ? '*'
+      : rawCorsOrigin.split(',').map((s) => s.trim())
     : false
   : true
 app.use(cors({ origin: corsOrigin }))
