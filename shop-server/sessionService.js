@@ -21,6 +21,13 @@ function saveResume({ userId, position, rawText, profile }) {
   return info.lastInsertRowid
 }
 
+// 按 resumeId 取简历原文：报告阶段做岗位匹配需要原文做证据校验
+function getResumeRaw(resumeId) {
+  if (resumeId == null) return ''
+  const row = getDb().prepare('SELECT raw_text FROM resumes WHERE id=?').get(resumeId)
+  return (row && row.raw_text) || ''
+}
+
 // 创建面试会话
 function createSession({ userId, resumeId, position, sid, bank, retrieved, degraded, state }) {
   const db = getDb()
@@ -173,12 +180,18 @@ function getSessionDetail(sid, userId) {
     createdAt: session.created_at,
     // 第四阶段 4.2：逐题复盘结果存在 state_json 里，历史回看与实时报告取同一份
     reviews: (session.state && session.state.reviews) || [],
+    // 阶段五：JD 结构化结果与限时配置，历史回看时报告页也要能展示岗位要求与模式
+    jd: (session.state && session.state.jd) || null,
+    mode: (session.state && session.state.mode) || 'training',
+    timing: (session.state && session.state.timing) || null,
+    jobMatch: (session.state && session.state.jobMatch) || null,
     messages,
   }
 }
 
 module.exports = {
   saveResume,
+  getResumeRaw,
   createSession,
   getSession,
   saveSessionState,

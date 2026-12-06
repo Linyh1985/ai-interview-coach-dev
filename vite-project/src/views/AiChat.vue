@@ -44,6 +44,66 @@ const sending = ref(false)
 const messageList = ref(null)
 
 // ----------------------------------------------------------------------
+// 限时模式（阶段五 5.4）
+// 参数由后端在 /api/interview/start 下发，前端不写死秒数；training 模式全 0 表示不启用。
+// 超时行为：已输入内容自动提交；一个字没写就提交占位说明，保证流程能进下一题。
+// 并发保护：sending 为真时不再触发第二次提交，避免「手点发送 + 超时」双提交同一题。
+// ----------------------------------------------------------------------
+const interviewMode = localStorage.getItem('interview_mode') || 'training'
+const timingCfg = JSON.parse(localStorage.getItem('interview_timing') || '{}') || {}
+const limitEnabled = interviewMode === 'real' && Number(timingCfg.answerSec) > 0
+const answerLimitSec = Number(timingCfg.answerSec) || 120
+const followLimitSec = Number(timingCfg.followUpSec) || 60
+
+const remainSec = ref(0)
+const timerRunning = ref(false)
+let tickTimer = null
+
+const remainText = computed(() => {
+  const s = Math.max(0, remainSec.value)
+  const m = Math.floor(s / 60)
+  const r = s % 60
+  return `${m}:${String(r).padStart(2, '0')}`
+})
+const timerDanger = computed(() => remainSec.value > 0 && remainSec.value <= 15)
+
+const stopTimer = () => {
+  if (tickTimer) {
+    clearInterval(tickTimer)
+    tickTimer = null
+  }
+  timerRunning.value = false
+}
+
+// 超时自动提交：有内容原样提交，没内容提交占位说明，让面试继续推进
+const autoSubmit = () => {
+  if (sending.value || progress.value.finished) return
+  if (!inputText.value.trim()) {
+    inputText.value = '（本题超时，未作答，跳过）'
+  }
+  showToast('作答超时，已自动提交')
+  sendMessage()
+}
+
+const startTimer = (seconds) => {
+  stopTimer()
+  if (!limitEnabled || progress.value.finished) {
+    remainSec.value = 0
+    return
+  }
+  const total = Number(seconds) > 0 ? Number(seconds) : answerLimitSec
+  remainSec.value = total
+  timerRunning.value = true
+  tickTimer = setInterval(() => {
+    remainSec.value -= 1
+    if (remainSec.value <= 0) {
+      stopTimer()
+      autoSubmit()
+    }
+  }, 1000)
+}
+
+// ----------------------------------------------------------------------
 // 多模态行为分析：思考时长 + 回答语速
 // ----------------------------------------------------------------------
 const METRICS_KEY = 'interview_metrics'
@@ -492,6 +552,10 @@ const sendMessage = async () => {
   const text = inputText.value.trim()
   if (!text || sending.value || progress.value.finished) return
 
+  // 提交即停表；等面试官回复后再按「新题/追问」重新起表
+  const prevIndex = progress.value.index
+  stopTimer()
+
   // 记录本次作答的行为数据：语音走识别结果，文字输入只算思考时长
   const metric = pendingVoiceMetric || {
     think: questionAt ? Math.max(1, Math.round((Date.now() - questionAt) / 1000)) : null,
@@ -566,6 +630,12 @@ const sendMessage = async () => {
     }
     // 面试官刚问完，重新计时
     questionAt = res.finished ? 0 : Date.now()
+    // 题号没变说明这是追问：追问时限更短；新题给完整作答时间
+    if (res.finished) {
+      stopTimer()
+    } else {
+      startTimer(res.index === prevIndex ? followLimitSec : answerLimitSec)
+    }
   } catch (error) {
     // 主动中止（切页 / 关闭标签）不算错误，不往对话里塞红字
     if (error && (error.name === 'AbortError' || /aborted/i.test(error.message || ''))) {
@@ -574,6 +644,8 @@ const sendMessage = async () => {
     }
     messages.value[aiIndex].content = error.message || 'AI 服务暂时不可用，请稍后再试~'
     messages.value[aiIndex].loading = false
+    // 请求失败不没收作答机会：重新起表，让候选人可以再发一次
+    startTimer(answerLimitSec)
   } finally {
     sending.value = false
     nextTick(scrollToBottom)
@@ -598,6 +670,8 @@ const clearHistory = () => {
       progress.value = { index: -1, total: 0, type: '', stage: '', finished: false }
       localStorage.removeItem(PROGRESS_KEY)
       questionAt = 0
+      stopTimer()
+      remainSec.value = 0
       addMessage('ai', WELCOME)
       showToast('已重新开始')
     })
@@ -606,6 +680,11 @@ const clearHistory = () => {
 
 onMounted(() => {
   if (messages.value.length === 0) addMessage('ai', WELCOME)
+
+  // 真实模式：从别处切回来时，若上一题还没答，接着计时
+  if (limitEnabled && !progress.value.finished && progress.value.index >= 0) {
+    startTimer(answerLimitSec)
+  }
 
   // 语音实例懒加载，首次点击语音按钮时再创建；浏览器不支持则提示降级为文字
   if (!speechSupported.value) {
@@ -617,6 +696,7 @@ onMounted(() => {
 let activeAbort = null
 onUnmounted(() => {
   stopSpeaking()
+  stopTimer()
   if (activeAbort) {
     try { activeAbort.abort() } catch (e) { /* 已结束 */ }
     activeAbort = null
@@ -658,6 +738,13 @@ onUnmounted(() => {
         :show-pivot="false"
         :color="progress.finished ? '#07c160' : '#1989fa'"
       />
+    </div>
+
+    <!-- 真实模式倒计时：训练模式不渲染 -->
+    <div v-if="limitEnabled && timerRunning" class="timer-bar" :class="{ danger: timerDanger }">
+      <van-icon name="clock-o" />
+      <span class="timer-text">剩余作答 {{ remainText }}</span>
+      <span class="timer-tip">超时自动提交</span>
     </div>
 
     <!-- 消息 -->
@@ -818,6 +905,35 @@ onUnmounted(() => {
 }
 
 .progress-stage {
+  color: #969799;
+}
+
+/* 真实模式倒计时 */
+.timer-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 16px;
+  font-size: 12px;
+  color: #e6a23c;
+  background: #fffbe6;
+  border-bottom: 1px solid #fff1c2;
+  flex-shrink: 0;
+}
+
+.timer-bar.danger {
+  color: #ee0a24;
+  background: #fff1f0;
+  border-bottom-color: #ffccc7;
+}
+
+.timer-text {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.timer-tip {
+  margin-left: auto;
   color: #969799;
 }
 

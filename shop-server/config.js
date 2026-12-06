@@ -56,6 +56,18 @@ module.exports = {
     dimensions: Number(process.env.LLM_EMBED_DIMENSIONS || 0),
     timeoutMs: Number(process.env.LLM_EMBED_TIMEOUT_MS || 10000),
   },
+  // 限时模式参数（阶段五 5.4）：由后端统一下发，前端不写死数字，改这里即生效。
+  // real：贴近企业 AI 面试节奏——准备 30s + 作答 120s + 追问 60s，整场 25min 上限；
+  // training：不限时（全 0 表示不启用倒计时），与阶段四行为一致。
+  timing: {
+    real: {
+      prepareSec: Number(process.env.TIMING_PREPARE_SEC || 30),
+      answerSec: Number(process.env.TIMING_ANSWER_SEC || 120),
+      followUpSec: Number(process.env.TIMING_FOLLOWUP_SEC || 60),
+      totalSec: Number(process.env.TIMING_TOTAL_SEC || 1500),
+    },
+    training: { prepareSec: 0, answerSec: 0, followUpSec: 0, totalSec: 0 },
+  },
   // 语音转写（ASR）：可选增强通道。刻意不复用 llm 的 baseUrl/apiKey——
   // 多数对话模型平台不提供 /audio/transcriptions，复用会让每次录音都白等一次超时。
   // 未显式配置 ASR_BASE_URL 与 ASR_API_KEY 时直接返回空文本，前端自动回退。

@@ -10,8 +10,7 @@ const route = useRoute()
     <router-view />
 
     <van-tabbar v-if="route.path !== '/login'" route>
-      <van-tabbar-item to="/" icon="notes-o">简历解析</van-tabbar-item>
-      <van-tabbar-item to="/upload" icon="down">岗位推荐</van-tabbar-item>
+      <van-tabbar-item to="/" icon="notes-o">开考</van-tabbar-item>
       <van-tabbar-item to="/ai" icon="chat-o">模拟面试</van-tabbar-item>
       <van-tabbar-item to="/report" icon="chart-trending-o">评估报告</van-tabbar-item>
     </van-tabbar>

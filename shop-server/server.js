@@ -14,6 +14,8 @@ const profileService = require('./profileService')
 const { parseResume } = require('./resumeParser.js')
 const { buildQuestionBank } = require('./interviewData.js')
 const { generateQuestions } = require('./questionGenerator.js')
+const { parseJd } = require('./jdParser.js')
+const { matchJd } = require('./jobMatcher.js')
 const { embed } = require('./embedding.js')
 const { InMemoryVectorStore } = require('./vectorStore.js')
 const { upload, extractPdfText } = require('./pdfResumeParser')
@@ -244,10 +246,14 @@ app.get('/api/llm/status', authRequired, (req, res) => {
 // ======================================================================
 app.post('/api/interview/start', authRequired, async (req, res) => {
   const userId = req.user.id
-  const { position, resume, persona: rawPersona } = req.body || {}
+  const { position, resume, jd: rawJd, mode: rawMode, persona: rawPersona } = req.body || {}
   const persona = rawPersona === 'hr' ? 'hr' : 'tech'
+  // 真实模式：每题限时；训练模式：不限时（与旧行为一致）。默认训练，避免老客户端被动变异步
+  const mode = rawMode === 'real' ? 'real' : 'training'
+  const timing = { ...(mode === 'real' ? config.timing.real : config.timing.training) }
   const sid = createSessionId()
   const resumeText = typeof resume === 'string' ? resume.trim() : ''
+  const jdText = typeof rawJd === 'string' ? rawJd.trim() : ''
 
   let profile = DEFAULT_PROFILE
   let bank = []
@@ -263,20 +269,35 @@ app.post('/api/interview/start', authRequired, async (req, res) => {
     console.warn('[Memory] 读取长期画像失败，按无历史处理：', e.message)
   }
 
+  // JD 结构化：开考时抽取一次，后续出题、追问、报告全程复用。
+  // 解析失败（未配置模型 / 超时 / 有效要求不足）时 jd 为 null，整场按无 JD 走，不阻断。
+  let jd = null
+  if (jdText) {
+    try {
+      jd = await parseJd(jdText)
+    } catch (e) {
+      console.warn('[JD] 解析异常，按无 JD 处理：', (e && e.message) || e)
+    }
+  }
+  const positionText = String(position || (jd && jd.role) || '目标岗位').trim()
+
   try {
     if (!resumeText) {
       degraded = true
-      profile = { ...DEFAULT_PROFILE, position: (position || '目标岗位').trim(), persona }
+      profile = { ...DEFAULT_PROFILE, position: positionText, persona }
+      if (jd) profile.jd = jd
       bank = buildQuestionBank(profile)
     } else {
-      profile = parseResume(position, resumeText)
+      profile = parseResume(positionText, resumeText)
       profile.persona = persona
+      // 把 JD 挂到画像上：出题、追问、点评都从 profile.jd 取，避免各处重复传参
+      if (jd) profile.jd = jd
 
       // B 阶段：优先按简历生成 8–12 道题（带三档追问方向）；
       // 生成失败（未配置 Key / 超时 / 解析失败 / 有效题量不足）回退原有题库检索，主流程不中断
       let generated = null
       try {
-        generated = await generateQuestions({ profile, resumeText, persona, count: 8 })
+        generated = await generateQuestions({ profile, resumeText, persona, count: 8, jd })
       } catch (e) {
         console.warn('[GenQ] 生成异常，回退题库检索：', (e && e.message) || e)
       }
@@ -288,6 +309,9 @@ app.post('/api/interview/start', authRequired, async (req, res) => {
           type: q.type,
           score: null,
           question: q.question,
+          // 阶段五：标出「缺口题」与其对应的 JD 要求，前端预览能看出出题意图
+          gap: q.gap === true,
+          jdRef: q.jdRef || '',
         }))
         genSource = 'llm'
       } else {
@@ -325,6 +349,9 @@ app.post('/api/interview/start', authRequired, async (req, res) => {
   const state = {
     profile,
     persona,
+    mode,
+    timing,
+    jd,
     index: -1,
     answers: [],
     followed: {},
@@ -353,12 +380,20 @@ app.post('/api/interview/start', authRequired, async (req, res) => {
     sessionId: sid,
     profile,
     persona,
+    mode,
+    timing,
+    jd,
     genSource,
     bankMeta: countByType,
     total: bank.length,
     degraded,
     retrieved,
-    preview: bank.slice(0, 3).map((q) => ({ type: q.type, question: q.question })),
+    preview: bank.slice(0, 3).map((q) => ({
+      type: q.type,
+      question: q.question,
+      gap: q.gap === true,
+      jdRef: q.jdRef || '',
+    })),
   })
 })
 
@@ -1000,6 +1035,22 @@ const buildReport = async (session, previousScores) => {
     session.degraded ? '（已降级为默认题库）' : ''
   }${followCount ? `，其中被追问 ${followCount} 次` : ''}。${progressNote}建议优先补齐「${sorted[0].name}」短板。`
 
+  // 阶段五 5.3：岗位匹配度（只有贴了 JD 的场次才生成）。
+  // 结果缓存进 state_json：同一场重复生成报告不再重复调用模型，历史回看也能读到。
+  let jobMatch = state.jobMatch || null
+  if (!jobMatch && state.jd) {
+    try {
+      jobMatch = await matchJd({
+        jd: state.jd,
+        resumeText: sessionService.getResumeRaw(session.resume_id),
+        answersText: all,
+      })
+    } catch (e) {
+      console.warn('[JDMatch] 生成失败，报告不展示匹配度：', (e && e.message) || e)
+    }
+    if (jobMatch) state.jobMatch = jobMatch
+  }
+
   return {
     position: (state.profile && state.profile.position) || '',
     total: session.bank.length,
@@ -1014,6 +1065,7 @@ const buildReport = async (session, previousScores) => {
     missingKeywords,
     comparison,
     summary,
+    jobMatch,
   }
 }
 
@@ -1093,15 +1145,20 @@ app.post('/api/report/reviews', authRequired, async (req, res) => {
     return res.json({ reviews: [], cached: false, degraded: true })
   }
 
-  const raw = await llmClient.generateStructuredArray(
-    {
-      profile: session.state.profile,
-      scene: 'review',
-      reviewInput: JSON.stringify(pairs),
-    },
-    { timeoutMs: 45000, maxTokens: 2200, temperature: 0.3 },
-  )
-  const reviews = sanitizeReviews(raw, pairs)
+  // 首次生成偶发空数组（模型输出被截断或多包了一层对象），重试一次再降级：
+  // 复盘是报告里用户最想看的内容，宁可多花十几秒也别直接给空态
+  let reviews = []
+  for (let attempt = 0; attempt < 2 && !reviews.length; attempt++) {
+    const raw = await llmClient.generateStructuredArray(
+      {
+        profile: session.state.profile,
+        scene: 'review',
+        reviewInput: JSON.stringify(pairs),
+      },
+      { timeoutMs: 45000, maxTokens: 2200, temperature: 0.3 },
+    )
+    reviews = sanitizeReviews(raw, pairs)
+  }
   if (reviews.length) {
     session.state.reviews = reviews
     sessionService.saveSessionState(session.session_id, session.state)
@@ -1138,6 +1195,8 @@ app.post('/api/report', authRequired, async (req, res) => {
       missingKeywords: [],
       comparison: session.comparison || null,
       summary: session.summary || '',
+      // 阶段五 5.3：重复打开报告时同样返回岗位匹配度（缓存态）
+      jobMatch: (session.state && session.state.jobMatch) || null,
     })
   }
   // 读取长期画像中的上一场分数，用于跨场次复盘对比；首场无历史则为 null
@@ -1188,6 +1247,14 @@ app.post('/api/report', authRequired, async (req, res) => {
   }
 
   sessionService.saveReport(sessionId, report)
+  // 岗位匹配度缓存写回 state_json：下次打开报告直接命中，不再调用模型
+  if (report.jobMatch) {
+    try {
+      sessionService.saveSessionState(sessionId, session.state)
+    } catch (e) {
+      console.warn('[JDMatch] 缓存写入失败（不阻断报告）：', e.message)
+    }
+  }
   // 沉淀本场薄弱维度、缺失关键词与分数进长期画像，供下次选题侧重；失败不阻断报告
   try {
     profileService.upsertAfterReport(req.user.id, report)

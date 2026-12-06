@@ -49,6 +49,8 @@ const buildHistoryReport = (detail) => {
     total,
     finished: !!detail.finished,
     reviews: Array.isArray(detail.reviews) ? detail.reviews : [],
+    // 阶段五：历史场次同样带岗位匹配度（贴了 JD 的场次才有）
+    jobMatch: detail.jobMatch || null,
     messages,
   }
 }
@@ -216,6 +218,24 @@ const exportReport = () => {
 // ----------------------------------------------------------------------
 // 跨场次对比：有历史场次时展示各维度本场 vs 上场及差值；首场/历史回看无此数据
 const comparison = computed(() => (report.value && report.value.comparison) || null)
+
+// ----------------------------------------------------------------------
+// 阶段五 5.3：岗位匹配度。只有贴了 JD 的场次后端才返回 jobMatch
+// ----------------------------------------------------------------------
+const jobMatch = computed(() => (report.value && report.value.jobMatch) || null)
+
+const levelClass = (level) => {
+  if (level === '满足') return 'level-met'
+  if (level === '部分满足') return 'level-partial'
+  return 'level-missing'
+}
+
+const verdictClass = computed(() => {
+  const v = jobMatch.value && jobMatch.value.verdict
+  if (v === '匹配度较高') return 'verdict-good'
+  if (v === '暂不匹配') return 'verdict-bad'
+  return 'verdict-warn'
+})
 const comparisonRows = computed(() => {
   const c = comparison.value
   if (!c || !report.value) return []
@@ -305,6 +325,36 @@ onBeforeUnmount(() => {
           </template>
         </div>
         <div class="summary-text">{{ report.summary }}</div>
+      </div>
+
+      <!-- 岗位匹配度（阶段五 5.3）：只在贴了 JD 的场次出现 -->
+      <div v-if="jobMatch" class="card">
+        <div class="card-title">
+          <span class="title-bar"></span>
+          <span class="title-text">岗位匹配度</span>
+          <span class="title-bar"></span>
+        </div>
+
+        <div class="match-verdict" :class="verdictClass">
+          <span class="verdict-text">{{ jobMatch.verdict }}</span>
+          <span class="verdict-sub">
+            硬性要求 {{ jobMatch.summary.met }} / {{ jobMatch.summary.total }} 项满足
+            <template v-if="jobMatch.summary.missing">· {{ jobMatch.summary.missing }} 项未体现</template>
+          </span>
+        </div>
+
+        <div v-for="(it, i) in jobMatch.items" :key="i" class="match-item">
+          <div class="match-head">
+            <van-tag :type="it.tag === '必须' ? 'danger' : 'primary'" plain>{{ it.tag }}</van-tag>
+            <span class="match-level" :class="levelClass(it.level)">{{ it.level }}</span>
+          </div>
+          <div class="match-req">{{ it.requirement }}</div>
+          <div v-if="it.evidence" class="match-evidence">简历依据：{{ it.evidence }}</div>
+        </div>
+
+        <div class="match-note">
+          只按硬性要求判定；「满足」必须能指回简历原文，找不到原文一律按「未体现」计。
+        </div>
       </div>
 
       <!-- 雷达图 -->
@@ -603,6 +653,94 @@ onBeforeUnmount(() => {
   font-size: 13px;
   color: #969799;
   text-align: center;
+}
+
+/* 岗位匹配度 */
+.match-verdict {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px;
+  margin-bottom: 4px;
+  border-radius: 8px;
+}
+
+.match-verdict.verdict-good {
+  background: #f0f9eb;
+}
+
+.match-verdict.verdict-warn {
+  background: #fffbe6;
+}
+
+.match-verdict.verdict-bad {
+  background: #fff1f0;
+}
+
+.verdict-text {
+  font-size: 15px;
+  font-weight: 600;
+  color: #323233;
+}
+
+.verdict-sub {
+  font-size: 12px;
+  color: #646566;
+}
+
+.match-item {
+  padding: 10px 0;
+  border-bottom: 1px dashed #ebedf0;
+}
+
+.match-item:last-of-type {
+  border-bottom: none;
+}
+
+.match-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.match-level {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.level-met {
+  color: #07c160;
+}
+
+.level-partial {
+  color: #ff976a;
+}
+
+.level-missing {
+  color: #ee0a24;
+}
+
+.match-req {
+  font-size: 13px;
+  line-height: 1.6;
+  color: #323233;
+}
+
+.match-evidence {
+  margin-top: 4px;
+  padding-left: 8px;
+  font-size: 12px;
+  line-height: 1.6;
+  color: #969799;
+  border-left: 2px solid #ebedf0;
+}
+
+.match-note {
+  margin-top: 10px;
+  font-size: 11px;
+  line-height: 1.6;
+  color: #969799;
 }
 
 .card-title {
