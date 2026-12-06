@@ -203,10 +203,10 @@ function parseJsonBlock(text) {
 }
 
 // 高层纯文本生成入口：按场景生成追问 / 点评 / 建议；不可用返回 null
-async function generateReply({ profile, scene, question, userAnswer, history }) {
+async function generateReply({ profile, scene, question, userAnswer, history, followPlan }, opts = {}) {
   if (!isLlmConfigured()) return null
-  const messages = buildMessages({ profile, scene, question, userAnswer, history })
-  return chatCompletion(messages)
+  const messages = buildMessages({ profile, scene, question, userAnswer, history, followPlan })
+  return chatCompletion(messages, opts)
 }
 
 // 结构化生成入口：要求模型输出 JSON，解析为对象；不可用 / 解析失败返回 null，由调用方回退规则模板

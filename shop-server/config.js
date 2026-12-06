@@ -33,7 +33,9 @@ module.exports = {
     temperature: Number(process.env.LLM_TEMPERATURE || 0.7),
     maxTokens: Number(process.env.LLM_MAX_TOKENS || 1500),
     // 思考开关：4.7-flash 可 disabled；5.3 系列只能 enabled，思考强度走 reasoningEffort
-    thinking: process.env.LLM_THINKING || 'disabled',
+    // 思考开关：glm-5.3 及以上的模型强制开启思考，传 disabled 会被接口判 400。
+    // 因此默认开启，只有显式配置 LLM_THINKING=disabled（如 glm-4 系列）才关闭。
+    thinking: process.env.LLM_THINKING || 'enabled',
     reasoningEffort: process.env.LLM_REASONING_EFFORT || 'low',
     // Function Calling 工具调用开关：关闭后回退纯文本生成（模型只出文案，不调工具）
     toolsEnabled: process.env.LLM_TOOLS_ENABLED !== 'false',

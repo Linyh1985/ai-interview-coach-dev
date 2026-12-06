@@ -390,6 +390,21 @@ const PROBE_TEXT = [
   '如果重做一次，你会在哪个环节改进？为什么？',
 ]
 
+// 模型生成追问时偶尔会把原题复述一遍：判定为「复述」就丢弃，退回规则文案。
+// 只做保守判断，避免误杀正常的追问（追问一般都会带出回答里的新信息）。
+const looksRepeated = (reply, question) => {
+  const norm = (s) => String(s || '').replace(/[\s，。？！、；：,.?!;:"'“”‘’（）()【】\[\]「」]/g, '')
+  const r = norm(reply)
+  const q = norm(question)
+  if (!r || !q) return false
+  if (r === q) return true
+  // 回复把整道题包了进去
+  if (r.length > q.length && r.includes(q)) return true
+  // 开头 12 个字与题目一致、且长度相近
+  if (r.slice(0, 12) === q.slice(0, 12) && Math.abs(r.length - q.length) <= 8) return true
+  return false
+}
+
 const pickProbeDepth = (text, depth, maxDepth) => {
   if (depth >= maxDepth) return 0
   const len = String(text || '').replace(/\s/g, '').length
@@ -503,9 +518,11 @@ app.post('/api/chat', authRequired, async (req, res) => {
     if (followUp) {
       state.followed[state.index] = true
       const llmOut = await llmFollowUp()
-      reply = llmOut ? llmOut.content : followUp.question
-      usedLlm = Boolean(llmOut)
-      if (llmOut) usedTools = llmOut.usedTools || []
+      // 模型复述原题时丢弃，退回题库预置追问
+      const okContent = Boolean(llmOut && llmOut.content && !looksRepeated(llmOut.content, current?.question))
+      reply = okContent ? llmOut.content : followUp.question
+      usedLlm = okContent
+      if (okContent) usedTools = llmOut.usedTools || []
       finished = false
       type = '追问'
       stage = `${current.type}追问`
@@ -525,11 +542,11 @@ app.post('/api/chat', authRequired, async (req, res) => {
     } else {
       if (!state.probed[state.index]) {
         state.probed[state.index] = true
-        const fallback = '能再具体一点吗？请结合你亲身经历的一个例子，说说当时的做法和最终结果。'
         const llmOut = await llmFollowUp()
-        reply = llmOut ? llmOut.content : fallback
-        usedLlm = Boolean(llmOut)
-        if (llmOut) usedTools = llmOut.usedTools || []
+        const okContent = Boolean(llmOut && llmOut.content && !looksRepeated(llmOut.content, current?.question))
+        reply = okContent ? llmOut.content : PROBE_TEXT[0]
+        usedLlm = okContent
+        if (okContent) usedTools = llmOut.usedTools || []
         finished = false
         type = '追问'
         stage = `${current.type}追问`
@@ -658,6 +675,10 @@ app.post('/api/chat/stream', authRequired, async (req, res) => {
   } else {
     state.answers.push(text)
     state.answeredSet[state.index] = true
+    // 按题记录每次回答的字数：评分时用它判断「被追问后是越答越有货还是越答越短」
+    state.answerLens = state.answerLens || {}
+    state.answerLens[state.index] = state.answerLens[state.index] || []
+    state.answerLens[state.index].push(String(text || '').replace(/\s/g, '').length)
     recordSpeechMetric(state, text, metric)
     sessionService.addMessage({
       sid,
@@ -670,8 +691,17 @@ app.post('/api/chat/stream', authRequired, async (req, res) => {
     })
 
     const depth = state.followDepth[state.index] || 0
-    // 生成式题最多追 2 层（例子 → 量化），再深会把一场面试拖到二三十轮
-    const maxDepth = current.generated ? 2 : 1
+    // 追问节奏按面试进程走：开场深挖、中段常规、收尾收敛。
+    // 真面试也是这个节奏——前半段面试官盯简历细节追问，后半段更多在确认整体判断，
+    // 一直深挖会让后段变成审讯。生成题最多 2 层，再深一场会拖到二三十轮。
+    const total = session.bank.length || 1
+    const pos = total > 1 ? state.index / (total - 1) : 0
+    const phase = pos < 0.34 ? 'deep' : pos < 0.67 ? 'mid' : 'light'
+    // deep：最多 2 层；mid：1 层；light：默认不追，只补一次极短回答的基本追问
+    let maxDepth = phase === 'deep' ? (current.generated ? 2 : 1) : phase === 'mid' ? 1 : 0
+    // 例外：回答极短（不到 20 字）说明还没答到点上，后段也补一次基本追问
+    const shortAnswer = String(text || '').replace(/\s/g, '').length < 20
+    if (phase === 'light' && shortAnswer) maxDepth = 1
 
     const followUp = depth === 0
       ? (current.followUps || []).find(
@@ -743,10 +773,11 @@ app.post('/api/chat/stream', authRequired, async (req, res) => {
   })
 
   if (action === 'follow' || action === 'probe') {
-    // 只有追问话术交给模型，且边生成边推送；失败或超时用规则文案补上
+    // 追问话术交给模型生成，但先校验再推：模型偶尔会把原题复述一遍，
+    // 那种内容推给候选人很出戏，命中就退回规则文案。
     const recent = sessionService.listRecentMessages(sid, 10)
     const history = recent.filter((m, i) => !(i === recent.length - 1 && m.role === 'user'))
-    const streamed = await llmClient.generateReplyStream(
+    const streamed = await llmClient.generateReply(
       {
         profile: state.profile,
         scene: 'followUp',
@@ -757,16 +788,16 @@ app.post('/api/chat/stream', authRequired, async (req, res) => {
           ? plan[Math.min(Math.max(0, (nextDepth || depth + 1) - 1), plan.length - 1)]
           : '',
       },
-      (piece) => send('delta', { text: piece }),
+      { maxTokens: 260 },
     )
 
-    if (streamed && streamed.trim()) {
+    if (streamed && streamed.trim() && !looksRepeated(streamed.trim(), current?.question)) {
       reply = streamed.trim()
       usedLlm = true
     } else {
       reply = ruleReply
-      send('delta', { text: reply })
     }
+    send('delta', { text: reply })
   } else {
     // 开场、下一题、收尾：题库原题直接送出，不需要模型，也不流式
     reply = ruleReply
@@ -850,9 +881,9 @@ const DIMENSION_META = {
     plan: '为每个项目补齐「背景-难点-方案-结果」四要素，重点用数据说明个人贡献。',
   },
   抗压能力: {
-    good: '面对连续追问仍持续作答，没有中途中断回答。',
-    weakness: '面对连续追问时回答变短，缺少正面回应压力场景的具体做法。',
-    plan: '做追问抗压训练：让同伴连续追问 3 次「为什么」，练习先复述问题再分点回答。',
+    good: '被追问后仍能持续展开说明，回答没有因压力而明显缩水。',
+    weakness: '被追问后回答明显变短，说明首次作答没有准备到追问深度，压力下容易词穷。',
+    plan: '每题准备三层内容：一句话结论、两条支撑理由、一个可量化结果。被追问时先复述问题再展开，避免越答越短。',
   },
   表达流畅度: {
     good: '作答过程中语速与停顿控制平稳，表达连贯，听感自然。',
@@ -886,11 +917,29 @@ const buildReport = async (session, previousScores) => {
   // 字数只做轻微贡献并封顶，避免"话多但空"得高分；权重向 STAR 结构、数字指标、岗位关键词倾斜
   const lenBonus = Math.min(avgLength, 120) / 10
   const answerCount = Math.min(uniqueAnswers.length, 6)
+  // 抗压口径（第四阶段 4.1）：看「被追问之后还能不能维持作答质量」。
+  // 旧口径按被追问次数加分，逻辑是反的——被追得越多恰恰说明第一次没说清。
+  // 这里比较同一题首次作答与追问后作答的字数：还能展开说明说明有货可讲，
+  // 越答越短说明词穷。全程没被追问，视为一次说清，按满分维持度计。
+  const lens = state.answerLens || {}
+  const probedIdx = Object.keys(lens).filter((k) => (lens[k] || []).length > 1)
+  const ratios = probedIdx.map((k) => {
+    const arr = lens[k] || []
+    const first = arr[0] || 1
+    const rest = arr.slice(1)
+    const avgAfter = rest.reduce((a, b) => a + b, 0) / Math.max(rest.length, 1)
+    return Math.min(avgAfter / Math.max(first, 1), 1.3)
+  })
+  const maintain = ratios.length
+    ? ratios.reduce((a, b) => a + b, 0) / ratios.length
+    : 1
+  const stressScore = 48 + Math.round(maintain * 28) + answerCount * 2 - probedIdx.length * 1.5
+
   const scores = [
     { name: '逻辑表达', score: clampScore(54 + starHits * 6 + lenBonus) },
     { name: '专业度', score: clampScore(54 + keywordHits * 6 + answerCount * 2) },
     { name: '项目深度', score: clampScore(50 + numberHits * 4 + followCount * 4) },
-    { name: '抗压能力', score: clampScore(54 + followCount * 3 + answerCount * 2) },
+    { name: '抗压能力', score: clampScore(stressScore) },
   ]
 
   // 第五维：表达流畅度。只在存在有效语音作答时出现——文字作答拿不到录音时长
