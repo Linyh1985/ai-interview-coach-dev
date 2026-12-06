@@ -52,3 +52,11 @@ resume_work/
 # OS files
 .DS_Store
 Thumbs.db
+
+
+# 本地数据库备份（测试前快照，禁止提交）
+*.testbak
+data/*.bak
+
+# 例外：.env.production 只含公开后端地址，无密钥，纳入版本管理
+!.env.production
