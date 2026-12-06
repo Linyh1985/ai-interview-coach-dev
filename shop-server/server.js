@@ -473,6 +473,11 @@ app.post('/api/chat', authRequired, async (req, res) => {
       isFollowUp: 0,
     })
   } else {
+    // 第四阶段 4.2：按题号留一份作答轨迹，供报告做逐题复盘。
+    // answeredSet 此刻尚未写入，据此区分「首次作答」与「追问补充」，不额外加字段。
+    const wasAnswered = Boolean(state.answeredSet[state.index])
+    state.answerLog = Array.isArray(state.answerLog) ? state.answerLog : []
+    state.answerLog.push({ i: state.index, t: text, fu: wasAnswered ? 1 : 0 })
     state.answers.push(text)
     state.answeredSet[state.index] = true
     recordSpeechMetric(state, text, metric)
@@ -673,6 +678,9 @@ app.post('/api/chat/stream', authRequired, async (req, res) => {
     stage = session.bank[0].stage
     ruleReply = session.bank[0].question
   } else {
+    const wasAnswered = Boolean(state.answeredSet[state.index])
+    state.answerLog = Array.isArray(state.answerLog) ? state.answerLog : []
+    state.answerLog.push({ i: state.index, t: text, fu: wasAnswered ? 1 : 0 })
     state.answers.push(text)
     state.answeredSet[state.index] = true
     // 按题记录每次回答的字数：评分时用它判断「被追问后是越答越有货还是越答越短」
@@ -1008,6 +1016,98 @@ const buildReport = async (session, previousScores) => {
     summary,
   }
 }
+
+// ======================================================================
+// 第四阶段 4.2：逐题复盘（参考答法 + 遗漏要点）
+// 与总分口径分开：分数仍由规则引擎算，模型只负责「这题该怎么答、你漏了什么」，
+// 不参与改分，避免同一场次出现两套互相矛盾的评价。
+// ======================================================================
+const buildReviewPairs = (session) => {
+  const state = session.state || {}
+  const bank = session.bank || []
+  const log = Array.isArray(state.answerLog) ? state.answerLog : []
+  const grouped = new Map()
+  log.forEach((item) => {
+    if (!item || typeof item.i !== 'number') return
+    if (!grouped.has(item.i)) grouped.set(item.i, { first: '', follow: [] })
+    const slot = grouped.get(item.i)
+    if (!slot.first) slot.first = String(item.t || '')
+    else slot.follow.push(String(item.t || ''))
+  })
+  return [...grouped.entries()]
+    .sort((a, b) => a[0] - b[0])
+    .slice(0, 8)
+    .map(([i, slot]) => ({
+      i: i + 1,
+      q: (bank[i] && bank[i].question) || '',
+      first: slot.first.slice(0, 600),
+      follow: slot.follow.slice(0, 2).map((t) => t.slice(0, 300)),
+    }))
+}
+
+// 模型输出清洗：题号必须能对上本场题目，条数与字数设上限，避免长篇大论撑爆报告页
+const sanitizeReviews = (raw, pairs) => {
+  if (!Array.isArray(raw)) return []
+  const byIndex = new Map(pairs.map((p) => [p.i, p]))
+  const pick = (arr, max, limit) =>
+    (Array.isArray(arr) ? arr : [])
+      .map((s) => String(s || '').replace(/\s+/g, ' ').trim())
+      .filter(Boolean)
+      .slice(0, max)
+      .map((s) => s.slice(0, limit))
+  const out = []
+  raw.forEach((item, idx) => {
+    if (!item || typeof item !== 'object') return
+    const fallback = pairs[idx] ? pairs[idx].i : NaN
+    const i = Number(item.i) || fallback
+    const pair = byIndex.get(i)
+    if (!pair) return
+    const ref = pick(item.ref, 3, 60)
+    const missed = pick(item.missed, 3, 50)
+    if (!ref.length && !missed.length) return
+    out.push({ i, question: pair.q, ref, missed })
+  })
+  return out
+}
+
+app.post('/api/report/reviews', authRequired, async (req, res) => {
+  const { sessionId } = req.body || {}
+  if (typeof sessionId !== 'string' || !sessionId.trim()) {
+    return res.status(400).json({ message: '缺少 sessionId' })
+  }
+  const session = sessionService.getSession(sessionId.trim(), req.user.id)
+  if (!session) {
+    return res.status(404).json({ message: '未找到面试记录' })
+  }
+  if (!session.state || !session.state.finished) {
+    return res.status(409).json({ message: '面试尚未完成，无法逐题复盘' })
+  }
+  // 已生成过直接返回缓存：同一场次反复打开报告不重复消耗模型调用
+  if (Array.isArray(session.state.reviews)) {
+    const cached = session.state.reviews
+    return res.json({ reviews: cached, cached: true, degraded: !cached.length })
+  }
+
+  const pairs = buildReviewPairs(session)
+  if (!pairs.length) {
+    return res.json({ reviews: [], cached: false, degraded: true })
+  }
+
+  const raw = await llmClient.generateStructuredArray(
+    {
+      profile: session.state.profile,
+      scene: 'review',
+      reviewInput: JSON.stringify(pairs),
+    },
+    { timeoutMs: 45000, maxTokens: 2200, temperature: 0.3 },
+  )
+  const reviews = sanitizeReviews(raw, pairs)
+  if (reviews.length) {
+    session.state.reviews = reviews
+    sessionService.saveSessionState(session.session_id, session.state)
+  }
+  res.json({ reviews, cached: false, degraded: !reviews.length })
+})
 
 app.post('/api/report', authRequired, async (req, res) => {
   const { sessionId } = req.body || {}

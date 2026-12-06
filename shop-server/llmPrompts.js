@@ -7,6 +7,8 @@ const SCENE_INSTRUCTION = {
   followUp: '基于候选人刚才的回答追问：只围绕其回答中实际提到的经历、技术名词或项目细节展开，绝不重复、复述或改写当前题目本身；一次只问一个问题，语气自然口语。若回答偏空泛，就追问一个具体例子、当时的做法和最终结果；直接输出追问正文，不要加序号或标题，不要出现「这道题」「刚才的问题」之类的说法。',
   comment: '请结合候选人本场回答点评该维度。只输出一个 JSON 对象，不要输出任何其他文字、标题或序号：{"good":"一句可取之处","weak":"一处具体不足"}。',
   suggestion: '请结合目标岗位给一条可落地的改进建议。只输出一个 JSON 对象，不要输出任何其他文字、标题或序号：{"action":"具体可执行的改进动作"}。',
+  // 第四阶段 4.2：逐题复盘。一次请求带全部问答，要求模型按题返回数组，避免逐题多次调用拉长等待
+  review: '请逐题复盘候选人本场的作答。输入是若干道题的问答记录（JSON 数组）。只输出一个 JSON 数组，不要输出任何其他文字或代码块标记。数组每一项对应一道题，格式：{"i":题号,"ref":["参考答法要点"],"missed":["候选人遗漏的要点"]}。ref 站在该岗位优秀候选人的角度，写出这道题应该答到的关键点，2 到 3 条，每条 40 字以内，要具体到做法、指标或结论，不要写「要自信」「要提前准备」这类空话；missed 对照候选人这一次的实际回答，指出没说到的关键点，1 到 3 条，每条 30 字以内，候选人已经说到的不要列进去，完全没作答的题只写一条「本题未作答」；不得编造候选人没有提到的经历或数据，也不要评价分数。',
 }
 
 // 面试官人格（B 阶段）：追问口径随人格切换
@@ -33,7 +35,7 @@ function buildSystemPrompt(profile) {
 // 组装对话消息：system + 历史轮次 + 当前轮
 // history: [{ role: 'ai'|'user', content: string }]
 // followPlan: 生成式题目的本档追问方向（可选）
-function buildMessages({ profile, scene, question, userAnswer, history = [], followPlan }) {
+function buildMessages({ profile, scene, question, userAnswer, history = [], followPlan, reviewInput }) {
   const messages = [{ role: 'system', content: buildSystemPrompt(profile) }]
 
   ;(history || []).forEach((item) => {
@@ -46,6 +48,8 @@ function buildMessages({ profile, scene, question, userAnswer, history = [], fol
   if (question) contextParts.push('当前题目：' + question)
   if (userAnswer) contextParts.push('候选人回答：' + userAnswer)
   if (followPlan) contextParts.push('本次追问方向：' + followPlan)
+  // 逐题复盘：整场问答一次性传入，单题上下文放行会因多次调用拖慢报告
+  if (reviewInput) contextParts.push('本场问答记录：' + reviewInput)
   contextParts.push(instruction)
 
   messages.push({ role: 'user', content: contextParts.join('\n') })

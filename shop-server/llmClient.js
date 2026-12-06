@@ -202,6 +202,23 @@ function parseJsonBlock(text) {
   }
 }
 
+// 从模型文本中剥离 ```json``` 代码块并提取首个 JSON 数组；解析失败返回 null
+// 逐题复盘这类「一次要多条结果」的场景用对象解析会直接失败，必须单独取数组
+function parseJsonArrayBlock(text) {
+  if (!text) return null
+  let t = String(text).trim()
+  const fence = t.match(/```(?:json)?\s*([\s\S]*?)```/)
+  if (fence) t = fence[1].trim()
+  const start = t.indexOf('[')
+  const end = t.lastIndexOf(']')
+  if (start === -1 || end === -1 || end <= start) return null
+  try {
+    return JSON.parse(t.slice(start, end + 1))
+  } catch (e) {
+    return null
+  }
+}
+
 // 高层纯文本生成入口：按场景生成追问 / 点评 / 建议；不可用返回 null
 async function generateReply({ profile, scene, question, userAnswer, history, followPlan }, opts = {}) {
   if (!isLlmConfigured()) return null
@@ -215,6 +232,14 @@ async function generateStructuredReply(input) {
   const messages = buildMessages(input)
   const content = await chatCompletion(messages)
   return parseJsonBlock(content)
+}
+
+// 结构化数组生成入口：逐题复盘用，一次拿到多条结果；失败返回 null
+async function generateStructuredArray(input, opts = {}) {
+  if (!isLlmConfigured()) return null
+  const messages = buildMessages(input)
+  const content = await chatCompletion(messages, opts)
+  return parseJsonArrayBlock(content)
 }
 
 // 工具调用闭环：模型先决定是否调用工具 → 后端执行 → 结果回填 → 模型基于素材生成文案。
@@ -294,6 +319,7 @@ module.exports = {
   generateReply,
   generateReplyStream,
   generateStructuredReply,
+  generateStructuredArray,
   generateReplyWithTools,
   status,
   getRecentErrors,
