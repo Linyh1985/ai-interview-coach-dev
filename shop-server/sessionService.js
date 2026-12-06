@@ -171,6 +171,8 @@ function getSessionDetail(sid, userId) {
     comparison: session.comparison,
     summary: session.summary,
     createdAt: session.created_at,
+    // 第四阶段 4.2：逐题复盘结果存在 state_json 里，历史回看与实时报告取同一份
+    reviews: (session.state && session.state.reviews) || [],
     messages,
   }
 }

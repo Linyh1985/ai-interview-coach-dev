@@ -177,6 +177,12 @@ export const fetchReport = async (sessionId) => {
   return aiRequest.post('/report', { sessionId })
 }
 
+// 逐题复盘（参考答法 + 遗漏要点）：首次生成要让模型逐题写，单独放宽超时，
+// 失败不影响已展示的总分报告，页面按空态提示重试
+export const fetchReportReviews = async (sessionId) => {
+  return aiRequest.post('/report/reviews', { sessionId }, { timeout: 90000 })
+}
+
 // 重置会话
 export const resetSession = async (sessionId) => {
   return aiRequest.post('/reset', { sessionId })

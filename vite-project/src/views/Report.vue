@@ -5,7 +5,7 @@ import * as echarts from 'echarts/core'
 import { RadarChart } from 'echarts/charts'
 import { RadarComponent, TooltipComponent } from 'echarts/components'
 import { CanvasRenderer } from 'echarts/renderers'
-import { fetchReport, getSessionDetail } from '../utils/ai'
+import { fetchReport, fetchReportReviews, getSessionDetail } from '../utils/ai'
 
 // 按需引入：只打包雷达图需要的模块，避免整包 echarts（约 1MB）
 echarts.use([RadarChart, RadarComponent, TooltipComponent, CanvasRenderer])
@@ -48,6 +48,7 @@ const buildHistoryReport = (detail) => {
     answered,
     total,
     finished: !!detail.finished,
+    reviews: Array.isArray(detail.reviews) ? detail.reviews : [],
     messages,
   }
 }
@@ -89,6 +90,31 @@ const renderChart = () => {
   })
 }
 
+// ----------------------------------------------------------------------
+// 第四阶段 4.2：逐题复盘（参考答法 + 遗漏要点）
+// 与总分报告分开请求：模型逐题生成要十几秒，先让分数和雷达图出来
+// ----------------------------------------------------------------------
+const reviewList = ref([])
+const reviewsLoading = ref(false)
+const reviewsError = ref('')
+
+const loadReviews = async (sessionId) => {
+  if (!sessionId) return
+  reviewsLoading.value = true
+  reviewsError.value = ''
+  try {
+    const data = await fetchReportReviews(sessionId)
+    reviewList.value = Array.isArray(data.reviews) ? data.reviews : []
+    if (!reviewList.value.length) {
+      reviewsError.value = '参考答法暂未生成，稍后重新打开报告可再试一次'
+    }
+  } catch (error) {
+    reviewsError.value = '参考答法生成超时或失败，稍后重新打开报告可再试一次'
+  } finally {
+    reviewsLoading.value = false
+  }
+}
+
 const loadReport = async () => {
   const sessionId = sid || localStorage.getItem('interview_session_id')
   if (!sessionId) {
@@ -104,6 +130,12 @@ const loadReport = async () => {
     loading.value = false
     await nextTick()
     renderChart()
+    // 逐题复盘单独拉取：模型逐题写参考答法要十几秒，不能拖住总分报告先出来
+    if (sid) {
+      reviewList.value = Array.isArray(report.value.reviews) ? report.value.reviews : []
+    } else if (report.value.finished) {
+      loadReviews(sessionId)
+    }
   } catch (error) {
     errorText.value = error.message || '报告加载失败，请稍后重试'
   } finally {
@@ -441,6 +473,40 @@ onBeforeUnmount(() => {
         <div v-else class="card-empty">暂无练习计划</div>
       </div>
 
+      <!-- 第四阶段 4.2：逐题复盘（参考答法 + 遗漏要点） -->
+      <div v-if="reviewList.length || reviewsLoading || reviewsError" class="card">
+        <div class="card-title">
+          <span class="title-bar"></span>
+          <span class="title-text">逐题复盘 · 参考答法与遗漏要点</span>
+          <span class="title-bar"></span>
+        </div>
+        <div v-if="reviewsLoading" class="review-loading">
+          <van-loading size="18px" vertical>正在按题生成参考答法…</van-loading>
+          <div class="review-tip">模型要逐题对照你的回答，约需 10-30 秒</div>
+        </div>
+        <template v-else-if="reviewList.length">
+          <div v-for="item in reviewList" :key="item.i" class="review-item">
+            <div class="review-q">
+              <span class="review-idx">Q{{ item.i }}</span>
+              <span class="review-qtext">{{ item.question }}</span>
+            </div>
+            <div v-if="item.ref && item.ref.length" class="review-block">
+              <div class="review-label ref">参考答法</div>
+              <ul class="review-ul">
+                <li v-for="(t, k) in item.ref" :key="'r' + k">{{ t }}</li>
+              </ul>
+            </div>
+            <div v-if="item.missed && item.missed.length" class="review-block">
+              <div class="review-label missed">遗漏要点</div>
+              <ul class="review-ul">
+                <li v-for="(t, k) in item.missed" :key="'m' + k">{{ t }}</li>
+              </ul>
+            </div>
+          </div>
+        </template>
+        <div v-else class="card-empty">{{ reviewsError }}</div>
+      </div>
+
       <!-- 历史回看：本场问答回顾 -->
       <div v-if="isHistory && qaList.length" class="card">
         <div class="card-title">
@@ -713,6 +779,84 @@ onBeforeUnmount(() => {
   font-size: 13px;
   line-height: 1.7;
   color: #646566;
+}
+
+/* 逐题复盘 */
+.review-loading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 24px 12px;
+  color: #969799;
+}
+
+.review-tip {
+  font-size: 12px;
+  color: #c8c9cc;
+}
+
+.review-item {
+  padding: 12px 0;
+  border-top: 1px solid #f0f2f5;
+}
+
+.review-item:first-child {
+  padding-top: 4px;
+  border-top: none;
+}
+
+.review-q {
+  display: flex;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #323233;
+  line-height: 1.5;
+  word-break: break-word;
+}
+
+.review-idx {
+  flex: none;
+  color: #1989fa;
+}
+
+.review-qtext {
+  flex: 1;
+}
+
+.review-block {
+  margin-top: 8px;
+}
+
+.review-label {
+  display: inline-block;
+  margin-bottom: 4px;
+  padding: 1px 8px;
+  font-size: 12px;
+  border-radius: 10px;
+}
+
+.review-label.ref {
+  color: #07c160;
+  background: rgba(7, 193, 96, 0.1);
+}
+
+.review-label.missed {
+  color: #ee0a24;
+  background: rgba(238, 10, 36, 0.08);
+}
+
+.review-ul {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 13px;
+  color: #646566;
+  line-height: 1.6;
+}
+
+.review-ul li {
+  margin-bottom: 2px;
 }
 
 /* 历史回看问答 */
