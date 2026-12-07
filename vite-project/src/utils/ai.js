@@ -11,12 +11,23 @@ export const API_BASE = (import.meta.env.VITE_API_BASE_URL || '/api').replace(/\
 // ============ 服务唤醒（免费容器闲置会休眠） ============
 // 休眠时网关返回 502/503/504，浏览器常常只能看到 "Network Error"。
 // 这里统一识别成「服务正在唤醒」，主动打唤醒接口并重试，避免把技术错误甩给用户。
-// 冷启动实测约 35 秒，重试窗口必须盖住它，否则第一个访问的人必失败一次。
-// 6 次 × 8 秒 = 48 秒，留出余量。
-const WAKE_RETRY_MAX = 6
+// 冷启动实测 35 秒，官方页面口径是 60–90 秒，重试窗口按最坏情况 64 秒留。
+// 真正的解法是 warmUpBackend()：页面一打开就预热，让等待和用户填表重叠。
+const WAKE_RETRY_MAX = 8
 const WAKE_RETRY_DELAY = 8000
 const WAKE_WINDOW = Math.round((WAKE_RETRY_MAX * WAKE_RETRY_DELAY) / 1000)
 const WAKE_URL = import.meta.env.VITE_WAKE_URL || ''
+
+// 页面加载即静默唤醒。用户看首页、填注册表单的时间正好覆盖冷启动，
+// 比等他点了按钮再干等 60 秒体验好得多。容器已醒时这一步是空操作。
+export function warmUpBackend() {
+  if (!WAKE_URL) return
+  try {
+    fetch(WAKE_URL, { method: 'POST', mode: 'no-cors', keepalive: true }).catch(() => {})
+  } catch (e) {
+    // 忽略：预热失败不影响正常请求流程
+  }
+}
 
 function isWakeError(error) {
   if (!error) return false
