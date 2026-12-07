@@ -4,7 +4,7 @@ require('dotenv').config()
 const express = require('express')
 const cors = require('cors')
 
-const { initDatabase } = require('./db')
+const { initDatabase, exportDb, getDb } = require('./db')
 const config = require('./config')
 const authService = require('./authService')
 const { authRequired } = require('./authMiddleware')
@@ -248,6 +248,81 @@ app.get('/api/health', (req, res) => {
     llmReady: !!llm.configured,
     embeddingReady: !!embeddingClient.status().configured,
   })
+})
+
+// 运维备份（密钥鉴权，不走登录）：把线上库整份拉走。
+// 免费容器一重建文件系统就重置，数据只有拉到本地才算真正留住。
+app.get('/api/admin/export', (req, res) => {
+  const key = req.get('x-admin-key') || req.query.key || ''
+  if (!config.adminExportKey || key !== config.adminExportKey) {
+    return res.status(403).json({ message: '无权访问' })
+  }
+  try {
+    const buf = exportDb()
+    const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)
+    res.setHeader('Content-Type', 'application/octet-stream')
+    res.setHeader('Content-Disposition', `attachment; filename="interview-${stamp}.db"`)
+    res.setHeader('X-Db-Bytes', String(buf.length))
+    res.send(buf)
+  } catch (e) {
+    res.status(500).json({ message: '导出失败：' + e.message })
+  }
+})
+
+// 导出摘要（JSON）：写测试报告时直接可用，不必再解库
+app.get('/api/admin/export.json', (req, res) => {
+  const key = req.get('x-admin-key') || req.query.key || ''
+  if (!config.adminExportKey || key !== config.adminExportKey) {
+    return res.status(403).json({ message: '无权访问' })
+  }
+  try {
+    const db = getDb()
+    const users = db.prepare('SELECT id, username, nickname, created_at FROM users ORDER BY id').all()
+    const sessions = db
+      .prepare(
+        `SELECT session_id, user_id, position, finished, scores_json, degraded, created_at, finished_at
+         FROM interview_sessions ORDER BY id`
+      )
+      .all()
+    const msgRows = db.prepare('SELECT session_id, COUNT(*) AS n FROM interview_messages GROUP BY session_id').all()
+    const msgMap = {}
+    msgRows.forEach((r) => (msgMap[r.session_id] = r.n))
+
+    const list = sessions.map((s) => {
+      let scores = null
+      try {
+        scores = s.scores_json ? JSON.parse(s.scores_json) : null
+      } catch (e) {
+        scores = null
+      }
+      return {
+        sessionId: s.session_id,
+        userId: s.user_id,
+        position: s.position,
+        finished: !!s.finished,
+        degraded: !!s.degraded,
+        scores,
+        messages: msgMap[s.session_id] || 0,
+        createdAt: s.created_at,
+        finishedAt: s.finished_at,
+      }
+    })
+
+    res.json({
+      exportedAt: new Date().toISOString(),
+      service: 'ai-interview-coach',
+      stats: {
+        users: users.length,
+        sessions: sessions.length,
+        finishedSessions: list.filter((x) => x.finished).length,
+        messages: Object.values(msgMap).reduce((a, b) => a + b, 0),
+      },
+      users,
+      sessions: list,
+    })
+  } catch (e) {
+    res.status(500).json({ message: '导出失败：' + e.message })
+  }
 })
 
 // Lv2 骨架自检：核对大模型配置是否就位（不返回 Key 明文）；未配置时前端/联调可据此走规则兜底

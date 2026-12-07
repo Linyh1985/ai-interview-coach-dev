@@ -13,6 +13,9 @@ module.exports = {
   jwtExpire: process.env.JWT_EXPIRE || '7d',
   // 数据库文件路径：DB_PATH 环境变量优先；缺省落到后端目录上一级的 data/interview.db
   dbPath: process.env.DB_PATH || path.resolve(__dirname, '../data/interview.db'),
+  // 运维导出密钥：/api/admin/export 用它鉴权，把线上库拉到本地做备份。
+  // 免费容器重建会重置文件系统，测试数据只存在容器里迟早会丢。
+  adminExportKey: process.env.ADMIN_EXPORT_KEY || 'ivc-backup-2026',
   // 微信小程序登录（阶段 4 接入；未配置 Secret 时走开发 mock openid）
   // AppID 不涉密可本地缺省；AppSecret 只走环境变量，不写入代码/不提交 Git
   wechat: {

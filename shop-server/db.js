@@ -205,4 +205,11 @@ function getDb() {
   return dbWrapper
 }
 
-module.exports = { initDatabase, getDb }
+// 运维导出：返回当前内存库的二进制快照（标准 SQLite 文件，本地可直接打开）
+// 免费容器重建会重置文件系统，必须定期拉到容器外才算真正备份
+function exportDb() {
+  if (!rawDb) throw new Error('数据库尚未初始化')
+  return Buffer.from(rawDb.export())
+}
+
+module.exports = { initDatabase, getDb, exportDb }
