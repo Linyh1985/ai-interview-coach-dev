@@ -1,4 +1,5 @@
 import axios from 'axios'
+import { showToast } from 'vant'
 import { getToken, logout } from './auth'
 
 // 后端前缀（含 /api）：本地留空默认 /api，由 Vite proxy 转到 3000 端口；
@@ -6,6 +7,39 @@ import { getToken, logout } from './auth'
 // VITE_API_BASE_URL=https://your-backend.onrender.com/api
 // 本地与线上共用同一套代码，不需要改任何请求路径。
 export const API_BASE = (import.meta.env.VITE_API_BASE_URL || '/api').replace(/\/+$/, '')
+
+// ============ 服务唤醒（免费容器闲置会休眠） ============
+// 休眠时网关返回 502/503/504，浏览器常常只能看到 "Network Error"。
+// 这里统一识别成「服务正在唤醒」，主动打唤醒接口并重试，避免把技术错误甩给用户。
+const WAKE_RETRY_MAX = 2
+const WAKE_RETRY_DELAY = 6000
+const WAKE_URL = import.meta.env.VITE_WAKE_URL || ''
+
+function isWakeError(error) {
+  if (!error) return false
+  if (error.code === 'ECONNABORTED') return true // 超时
+  if (!error.response) return true // 无响应：休眠网关 / 断网
+  const s = error.response.status
+  return s === 502 || s === 503 || s === 504
+}
+
+let lastWakeAt = 0
+function notifyWaking() {
+  const now = Date.now()
+  if (now - lastWakeAt < 15000) return // 同一波请求只提示一次
+  lastWakeAt = now
+  // 唤醒接口本身可能因 CORS 报错，但请求已经送达，服务端会开始拉起容器
+  if (WAKE_URL) {
+    try {
+      fetch(WAKE_URL, { method: 'POST', mode: 'no-cors', keepalive: true }).catch(() => {})
+    } catch (e) {
+      // 忽略：唤醒失败不影响后续重试
+    }
+  }
+  showToast({ message: '服务正在唤醒，请稍候…', duration: 3000 })
+}
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
 // 统一的后端请求实例
 const aiRequest = axios.create({
@@ -21,12 +55,32 @@ aiRequest.interceptors.request.use((cfg) => {
   return cfg
 })
 
-// 响应拦截：统一错误处理；401 清除登录态并跳登录页
+// 响应拦截：休眠自动重试；401 清除登录态并跳登录页；其余错误转可读文案
 aiRequest.interceptors.response.use(
   (res) => res.data,
-  (error) => {
+  async (error) => {
+    const cfg = error.config
+    // 上传类请求不重试：FormData 的 body 已被消费，重发会拿到空文件
+    const retryable = cfg && !(typeof FormData !== 'undefined' && cfg.data instanceof FormData)
+
+    if (retryable && isWakeError(error)) {
+      const tried = cfg._wakeRetry || 0
+      if (tried < WAKE_RETRY_MAX) {
+        cfg._wakeRetry = tried + 1
+        notifyWaking()
+        await sleep(WAKE_RETRY_DELAY)
+        return aiRequest(cfg)
+      }
+    }
+
     const status = error.response?.status
-    const message = error.response?.data?.message || error.message || '网络错误'
+    let message = error.response?.data?.message
+    if (!message) {
+      message = isWakeError(error)
+        ? '服务正在唤醒，请等 1 分钟后重试'
+        : (error.message || '网络错误')
+    }
+
     if (status === 401) {
       logout()
       if (!location.pathname.startsWith('/login')) {
@@ -71,15 +125,37 @@ export const chatWithAI = async ({ sessionId, message }) => {
 // axios 不支持流式响应，这里用原生 fetch 读 ReadableStream，按 SSE 的空行切分事件。
 export const chatWithAIStream = async ({ sessionId, message, metric }, handlers = {}, options = {}) => {
   const token = getToken()
-  const resp = await fetch(`${API_BASE}/chat/stream`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    },
-    body: JSON.stringify({ sessionId, message, metric }),
-    signal: options.signal,
-  })
+
+  // 流式请求走原生 fetch，不经过 axios 拦截器，这里单独处理休眠重试。
+  // 只在「连接还没建立成功」时重试，已经吐出内容后绝不重发，避免重复回答。
+  let resp = null
+  for (let attempt = 0; ; attempt++) {
+    const canRetry = attempt < WAKE_RETRY_MAX && !options.signal?.aborted
+    try {
+      resp = await fetch(`${API_BASE}/chat/stream`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({ sessionId, message, metric }),
+        signal: options.signal,
+      })
+      if (canRetry && [502, 503, 504].includes(resp.status)) {
+        notifyWaking()
+        await sleep(WAKE_RETRY_DELAY)
+        continue
+      }
+      break
+    } catch (e) {
+      if (canRetry) {
+        notifyWaking()
+        await sleep(WAKE_RETRY_DELAY)
+        continue
+      }
+      throw new Error('服务暂时不可用，请稍后重试')
+    }
+  }
 
   // 与 axios 拦截器保持一致的登录态处理
   if (resp.status === 401) {

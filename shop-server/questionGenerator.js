@@ -127,27 +127,34 @@ function normalizeQuestions(list, resumeText = '', jdReqs = []) {
     const rawRef = String(item.jdRef || '').replace(/\s+/g, ' ').trim().slice(0, 60)
     let jdRef = ''
     let jdRefScore = 0
-    const snapped = snapJdRef(rawRef, jdReqs)
-    if (snapped.text) {
-      jdRef = snapped.text
-      jdRefScore = snapped.score
-    } else if (Number.isInteger(rawIdx) && rawIdx >= 1 && rawIdx <= jdReqs.length) {
-      jdRef = String(jdReqs[rawIdx - 1]).slice(0, 40)
-      jdRefScore = 1
-    }
-    // 模型没给序号也没给原文时，用题干再反查一次（阈值 0.7 很高，只有几乎复述才挂）。
-    if (!jdRef && jdReqs.length) {
-      const fromQuestion = snapJdRef(question, jdReqs)
-      if (fromQuestion.score >= 0.7) {
-        jdRef = fromQuestion.text
-        jdRefScore = fromQuestion.score
+    if (process.env.GENQ_NO_SNAP === '1') {
+      // 消融开关：不做原文吸附，模型写什么就是什么，用于测量吸附环节的增益
+      jdRef = rawRef
+      jdRefScore = rawRef ? 1 : 0
+    } else {
+      const snapped = snapJdRef(rawRef, jdReqs)
+      if (snapped.text) {
+        jdRef = snapped.text
+        jdRefScore = snapped.score
+      } else if (Number.isInteger(rawIdx) && rawIdx >= 1 && rawIdx <= jdReqs.length) {
+        jdRef = String(jdReqs[rawIdx - 1]).slice(0, 40)
+        jdRefScore = 1
+      }
+      // 模型没给序号也没给原文时，用题干再反查一次（阈值 0.7 很高，只有几乎复述才挂）。
+      if (!jdRef && jdReqs.length) {
+        const fromQuestion = snapJdRef(question, jdReqs)
+        if (fromQuestion.score >= 0.7) {
+          jdRef = fromQuestion.text
+          jdRefScore = fromQuestion.score
+        }
       }
     }
     // 最后一道闸：题干和这条要求至少得有一个词沾边，一个二字组都不重合就清空。
     // 只用「重合比例」会误杀：题目问「销售实习怎么谈客户」，要求写「有销售或服务类实习经历」，
     // 比例被长句稀释到 0.1 以下，但其实明显相关。这里只拦完全沾不上的（如问「四维评分」
     // 却挂「沟通表达能力强」），不拦转述。
-    if (jdRef) {
+    // 消融开关 GENQ_NO_GATE=1：关掉这道闸，用于测量误挂率与误杀率的权衡
+    if (jdRef && process.env.GENQ_NO_GATE !== '1') {
       const rel = Math.max(coverage(question, jdRef), coverage(jdRef, question))
       if (rel <= 0) {
         jdRef = ''
@@ -281,7 +288,8 @@ async function generateQuestions({ profile, resumeText, persona = 'tech', count 
 
   // 缺口题兜底：贴了 JD 的场次尽量往 2 道补，避免「同样输入这次 0 道、下次 3 道」。
   // 只从「带 jdRef 且简历确实没覆盖」的题里补；简历真写到了就不硬凑。
-  if (jd && mustList.length) {
+  // 消融开关 GENQ_NO_GAP=1：整段跳过，用于测量缺口题闭环的增益
+  if (jd && mustList.length && process.env.GENQ_NO_GAP !== '1') {
     const gapCount = picked.filter((q) => q.gap).length
     if (gapCount < 2) {
       picked

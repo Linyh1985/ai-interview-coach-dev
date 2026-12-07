@@ -69,7 +69,17 @@ const clausePool = (text) =>
     .map((s) => s.replace(/^\s*(?:[-*•]|\d+[.、)])\s*/, '').replace(/\s+/g, ' ').trim())
     .filter((s) => s.length >= 4)
 
-const groundReq = (req, pool, used) => {
+// 标题行、公司介绍这类不是要求：JD 里常见「【岗位名｜城市｜薪资】」或一行纯岗位名
+// 只拦明显是标题的，不碰「细心，沟通顺畅」这种短但确实是要求的句子
+const TITLE_WORD = /工程师|管培生|专员|经理|助理|实习生|分析师|设计师|运营|销售|顾问|架构师/
+const looksLikeHeading = (s) => {
+  const t = String(s || '').trim()
+  if (!t) return true
+  if (/^【/.test(t) || /｜|\|/.test(t)) return true
+  return t.length <= 14 && TITLE_WORD.test(t) && !/熟悉|了解|具备|精通|掌握|优先|接受|以上/.test(t)
+}
+
+const groundReq = (req, pool, used, claimed) => {
   let best = { text: '', score: 0 }
   pool.forEach((cand) => {
     if (used && used.has(cand)) return
@@ -77,13 +87,28 @@ const groundReq = (req, pool, used) => {
     if (s > best.score) best = { text: cand, score: s }
   })
   // 0.5 是「至少一半二字组对得上」：够把改写句接回原句，又不会把完全无关的句子硬贴上来
-  if (best.score < 0.5) return String(req || '').trim()
+  if (best.score < 0.5) {
+    // 兜底：模型常把同一条要求拆成两条（一条是原句、一条是自己改写过的），
+    // 而「一条原句只认领一次」会让第二条认领不到，只能以改写形式留在要求列表里——
+    // 后面题目引用它，用户就搜不到原文。这里对已认领的原句再比一次，够像就复用。
+    if (claimed) {
+      let reuse = { text: '', score: 0 }
+      claimed.forEach((c) => {
+        // 只看「改写句有多少落在原句里」，反过来算会被长句稀释
+        const s = cov(req, c)
+        if (s > reuse.score) reuse = { text: c, score: s }
+      })
+      if (reuse.score >= 0.4) return reuse.text.slice(0, 60)
+    }
+    return String(req || '').trim()
+  }
   if (used) used.add(best.text)
+  if (claimed) claimed.push(best.text)
   return best.text.slice(0, 60)
 }
 
 // 同一条原句只能被认领一次，否则两条要求会变成同一句，序号也就分不清了
-const groundList = (list, pool, used) => list.map((r) => groundReq(r, pool, used))
+const groundList = (list, pool, used, claimed) => list.map((r) => groundReq(r, pool, used, claimed))
 
 /**
  * 把 JD 原文压成结构化要求
@@ -141,17 +166,36 @@ async function parseJd(raw) {
 
   const jd = {
     role: String(obj.role || '').replace(/\s+/g, ' ').trim().slice(0, 20),
-    must: toList(obj.must, 6, 60),
-    nice: toList(obj.nice, 4, 40),
+    must: toList(obj.must, 6, 60).filter((s) => !looksLikeHeading(s)),
+    nice: toList(obj.nice, 4, 40).filter((s) => !looksLikeHeading(s)),
     keywords: toList(obj.keywords, 8, 24),
     responsibilities: toList(obj.responsibilities, 4, 40),
   }
 
   // 要求落回原句：报告里引用的每一条都必须能在 JD 原文搜到
-  const pool = clausePool(clipped)
-  const used = new Set()
-  jd.must = groundList(jd.must, pool, used)
-  jd.nice = groundList(jd.nice, pool, used)
+  // 消融开关 GENQ_NO_GROUND=1：跳过这一步，用于测量「落回原句」带来的增益
+  if (process.env.GENQ_NO_GROUND !== '1') {
+    // 原句池也要剔掉标题行，否则一条含糊的要求会被吸到「【岗位｜城市｜薪资】」上
+    const pool = clausePool(clipped).filter((s) => !looksLikeHeading(s))
+    const used = new Set()
+    const claimed = []
+    jd.must = groundList(jd.must, pool, used, claimed)
+    jd.nice = groundList(jd.nice, pool, used, claimed)
+  }
+
+  // 要求去重：模型经常换个说法再写一遍，落回原句后就变成两行一样的字
+  const dedupe = (list) => {
+    const seen = new Set()
+    return list.filter((s) => {
+      const k = norm(s)
+      if (!k || seen.has(k)) return false
+      seen.add(k)
+      return true
+    })
+  }
+  jd.must = dedupe(jd.must)
+  // 加分项不能和硬性要求同一条，否则报告里会重复引用
+  jd.nice = dedupe(jd.nice).filter((s) => !jd.must.some((m) => norm(m) === norm(s)))
 
   const demandCount = jd.must.length + jd.nice.length
   if (demandCount < 3) {
