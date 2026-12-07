@@ -1,4 +1,4 @@
-# 从线上把数据库整份拉回本地（免费容器一重建就清零，测试数据只能靠这个留住）
+﻿# 从线上把数据库整份拉回本地（免费容器一重建就清零，测试数据只能靠这个留住）
 # 用法：在项目根直接跑  powershell -ExecutionPolicy Bypass -File scripts/backup/backup_prod.ps1
 # 每次生成两个文件到 data/export/：prod-<时间>.db（标准 SQLite）和 prod-<时间>.json（统计摘要）
 param(
