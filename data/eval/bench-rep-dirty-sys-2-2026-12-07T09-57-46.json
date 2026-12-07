@@ -1,0 +1,956 @@
+{
+  "label": "rep-dirty-sys-2",
+  "mode": "system",
+  "switches": {
+    "noGround": false,
+    "noSnap": false,
+    "noGate": false,
+    "noGap": false
+  },
+  "cases": 17,
+  "questions": 136,
+  "withRef": 65,
+  "traceable": 64,
+  "gaps": 24,
+  "avgMs": 15171,
+  "rows": [
+    {
+      "id": "A1",
+      "ms": 11722,
+      "total": 8,
+      "withRef": 4,
+      "traceable": 4,
+      "traceRate": 1,
+      "coverageRate": 0.8,
+      "distinctReqs": 4,
+      "jdReqCount": 5,
+      "gaps": 1,
+      "judged": null,
+      "detail": [
+        {
+          "q": "你的实习与运维、销售相关，为什么转向 AI 应用开发岗位？",
+          "ref": "",
+          "gap": false
+        },
+        {
+          "q": "JD 要求会 Go、Java 或 TypeScript 至少一门，你接触过哪门？",
+          "ref": "写代码这块，Python 是主力，Go、Java、TypeScript 至少得会",
+          "gap": false
+        },
+        {
+          "q": "说说你对 Function Calling 和 Agent 的理解，实践过吗？",
+          "ref": "另外对 Prompt、RAG、Function Calling、Agent、Em",
+          "gap": false
+        },
+        {
+          "q": "简历解析用什么实现的？解析失败或格式混乱怎么兜底？",
+          "ref": "",
+          "gap": false
+        },
+        {
+          "q": "SSE 流式追问是怎么实现的？和 WebSocket 相比你为什么选 SSE？",
+          "ref": "后端那些基本功要有：常见后端开发、数据库、接口怎么设计、系统怎么部署上线，学校里",
+          "gap": false
+        },
+        {
+          "q": "四维评分是让大模型直接打分吗？如何保证评分结果稳定可信？",
+          "ref": "",
+          "gap": false
+        },
+        {
+          "q": "为什么用 sql.js 落库？和 SQLite、MySQL 相比有什么取舍？",
+          "ref": "",
+          "gap": false
+        },
+        {
+          "q": "JD 要求「最后一点比较看重：给你一个模糊的业务需求，能不能自己拆成可执」，你目前是什么水平？打算怎么补？",
+          "ref": "最后一点比较看重：给你一个模糊的业务需求，能不能自己拆成可执行的工程方案",
+          "gap": true
+        }
+      ]
+    },
+    {
+      "id": "A2",
+      "ms": 16925,
+      "total": 8,
+      "withRef": 4,
+      "traceable": 4,
+      "traceRate": 1,
+      "coverageRate": 0.75,
+      "distinctReqs": 3,
+      "jdReqCount": 4,
+      "gaps": 1,
+      "judged": null,
+      "detail": [
+        {
+          "q": "为什么想投这个 AI 应用开发岗？",
+          "ref": "",
+          "gap": false
+        },
+        {
+          "q": "电梯维保实习两个月，你最大的收获是什么？",
+          "ref": "",
+          "gap": false
+        },
+        {
+          "q": "JD 要求会 Go/Java/TS 之一，你接触过 TypeScript 吗？打算怎么补？",
+          "ref": "写代码这块，Python 是主力，Go、Java、TypeScript 至少得会",
+          "gap": false
+        },
+        {
+          "q": "生成追问时，你的 Prompt 怎么设计的？如何控制追问不跑偏？",
+          "ref": "另外对 Prompt、RAG、Function Calling、Agent、Em",
+          "gap": false
+        },
+        {
+          "q": "评分用规则算，相比用大模型评分，你做了哪些取舍？",
+          "ref": "",
+          "gap": false
+        },
+        {
+          "q": "如果给面试题库加 RAG，你会怎么设计检索和引用？",
+          "ref": "另外对 Prompt、RAG、Function Calling、Agent、Em",
+          "gap": false
+        },
+        {
+          "q": "从头复盘：拿到「AI 面试教练」这个模糊需求，你怎么拆成工程方案的？",
+          "ref": "最后一点比较看重：给你一个模糊的业务需求，能不能自己拆成可执行的工程方案",
+          "gap": true
+        },
+        {
+          "q": "项目上线后如果答题评分被用户吐槽不准，你会怎么迭代？",
+          "ref": "",
+          "gap": false
+        }
+      ]
+    },
+    {
+      "id": "A3",
+      "ms": 16315,
+      "total": 8,
+      "withRef": 6,
+      "traceable": 6,
+      "traceRate": 1,
+      "coverageRate": 0.8,
+      "distinctReqs": 4,
+      "jdReqCount": 5,
+      "gaps": 2,
+      "judged": null,
+      "detail": [
+        {
+          "q": "你为什么想从食品销售实习转向AI应用开发？",
+          "ref": "",
+          "gap": false
+        },
+        {
+          "q": "JD要求会Go、Java或TypeScript一门，你接触过哪门？打算怎么补？",
+          "ref": "写代码这块，Python 是主力，Go、Java、TypeScript 至少得会",
+          "gap": true
+        },
+        {
+          "q": "机器学习导论里Embedding是怎么讲的？它和向量检索什么关系？",
+          "ref": "另外对 Prompt、RAG、Function Calling、Agent、Em",
+          "gap": false
+        },
+        {
+          "q": "后端基本功你有项目经验吗？数据库和接口设计怎么学的？",
+          "ref": "后端那些基本功要有：常见后端开发、数据库、接口怎么设计、系统怎么部署上线，学校里",
+          "gap": true
+        },
+        {
+          "q": "用Python解释一下RAG流程：切片、Embedding、召回各做什么？",
+          "ref": "另外对 Prompt、RAG、Function Calling、Agent、Em",
+          "gap": false
+        },
+        {
+          "q": "Function Calling怎么保证模型输出的参数能被后端安全执行？",
+          "ref": "另外对 Prompt、RAG、Function Calling、Agent、Em",
+          "gap": false
+        },
+        {
+          "q": "给你模糊需求如做个客服机器人，你会怎么拆成工程方案？",
+          "ref": "最后一点比较看重：给你一个模糊的业务需求，能不能自己拆成可执行的工程方案",
+          "gap": false
+        },
+        {
+          "q": "回顾机器学习导论，哪块掌握最弱？一个月内怎么补齐？",
+          "ref": "",
+          "gap": false
+        }
+      ]
+    },
+    {
+      "id": "A4",
+      "ms": 13914,
+      "total": 8,
+      "withRef": 4,
+      "traceable": 4,
+      "traceRate": 1,
+      "coverageRate": 0.6,
+      "distinctReqs": 3,
+      "jdReqCount": 5,
+      "gaps": 1,
+      "judged": null,
+      "detail": [
+        {
+          "q": "两段实习都与技术无关，为何转向 AI 开发方向？",
+          "ref": "",
+          "gap": false
+        },
+        {
+          "q": "GPA 3.0、排名中游，你怎么看自己的学业表现？",
+          "ref": "",
+          "gap": false
+        },
+        {
+          "q": "毕业设计为何选择独立完成而不是组队？",
+          "ref": "",
+          "gap": false
+        },
+        {
+          "q": "简历只提到 Python 和 JavaScript，是否接触过 Go 或 Java？打算如何补齐？",
+          "ref": "写代码这块，Python 是主力，Go、Java、TypeScript 至少得会",
+          "gap": false
+        },
+        {
+          "q": "RAG、Function Calling、MCP 这些概念你有了解或实践过吗？",
+          "ref": "另外对 Prompt、RAG、Function Calling、Agent、Em",
+          "gap": false
+        },
+        {
+          "q": "SSE 流式追问是如何实现的？相比轮询你为何选 SSE？",
+          "ref": "",
+          "gap": false
+        },
+        {
+          "q": "按岗位 JD 自动出题，Prompt 是怎么设计的？出题质量如何评估？",
+          "ref": "另外对 Prompt、RAG、Function Calling、Agent、Em",
+          "gap": false
+        },
+        {
+          "q": "JD 要求「最后一点比较看重：给你一个模糊的业务需求，能不能自己拆成可执」，你目前是什么水平？打算怎么补？",
+          "ref": "最后一点比较看重：给你一个模糊的业务需求，能不能自己拆成可执行的工程方案",
+          "gap": true
+        }
+      ]
+    },
+    {
+      "id": "A5",
+      "ms": 16463,
+      "total": 8,
+      "withRef": 4,
+      "traceable": 4,
+      "traceRate": 1,
+      "coverageRate": 0.8,
+      "distinctReqs": 4,
+      "jdReqCount": 5,
+      "gaps": 1,
+      "judged": null,
+      "detail": [
+        {
+          "q": "你为什么想做AI应用开发，而不是纯前端或传统后端？",
+          "ref": "",
+          "gap": false
+        },
+        {
+          "q": "两段实习和AI岗位关系不大，你从中学到了什么？",
+          "ref": "",
+          "gap": false
+        },
+        {
+          "q": "毕业设计从需求到上线是你独立做的，整体流程怎么规划的？",
+          "ref": "",
+          "gap": false
+        },
+        {
+          "q": "JD要求Go/Java/TS至少一门，你只会JS，会TS吗，怎么补？",
+          "ref": "写代码这块，Python 是主力，Go、Java、TypeScript 至少得会",
+          "gap": false
+        },
+        {
+          "q": "了解MCP协议吗？如果给你的面试教练加个MCP工具接口，怎么做？",
+          "ref": "",
+          "gap": false
+        },
+        {
+          "q": "SSE流式追问时断线或超时怎么处理，为什么选SSE不用WebSocket？",
+          "ref": "后端那些基本功要有：常见后端开发、数据库、接口怎么设计、系统怎么部署上线，学校里",
+          "gap": false
+        },
+        {
+          "q": "简历解析和四维评分的Prompt怎么设计的，评分稳定性如何保证？",
+          "ref": "另外对 Prompt、RAG、Function Calling、Agent、Em",
+          "gap": false
+        },
+        {
+          "q": "JD 要求「最后一点比较看重：给你一个模糊的业务需求，能不能自己拆成可执」，你目前是什么水平？打算怎么补？",
+          "ref": "最后一点比较看重：给你一个模糊的业务需求，能不能自己拆成可执行的工程方案",
+          "gap": true
+        }
+      ]
+    },
+    {
+      "id": "A6",
+      "ms": 15183,
+      "total": 8,
+      "withRef": 4,
+      "traceable": 4,
+      "traceRate": 1,
+      "coverageRate": 0.6,
+      "distinctReqs": 3,
+      "jdReqCount": 5,
+      "gaps": 1,
+      "judged": null,
+      "detail": [
+        {
+          "q": "两段实习都不是技术岗，为什么想转做 AI 应用开发？",
+          "ref": "",
+          "gap": false
+        },
+        {
+          "q": "你的毕业设计从零到上线，最满意的技术决策是什么？",
+          "ref": "",
+          "gap": false
+        },
+        {
+          "q": "为什么想应聘我们这个岗位，你对 Agent 方向的了解来自哪里？",
+          "ref": "",
+          "gap": false
+        },
+        {
+          "q": "RAG、Function Calling、Embedding 你实际接触过吗？打算怎么补？",
+          "ref": "另外对 Prompt、RAG、Function Calling、Agent、Em",
+          "gap": false
+        },
+        {
+          "q": "Go、Java、TypeScript 里你学过哪门？怎么保证能读懂别人的代码？",
+          "ref": "写代码这块，Python 是主力，Go、Java、TypeScript 至少得会",
+          "gap": false
+        },
+        {
+          "q": "SSE 流式追问相比轮询，你怎么处理的断连和重试？",
+          "ref": "",
+          "gap": false
+        },
+        {
+          "q": "四维评分的 prompt 怎么设计的？怎么保证评分稳定不飘？",
+          "ref": "另外对 Prompt、RAG、Function Calling、Agent、Em",
+          "gap": false
+        },
+        {
+          "q": "JD 要求「最后一点比较看重：给你一个模糊的业务需求，能不能自己拆成可执」，你目前是什么水平？打算怎么补？",
+          "ref": "最后一点比较看重：给你一个模糊的业务需求，能不能自己拆成可执行的工程方案",
+          "gap": true
+        }
+      ]
+    },
+    {
+      "id": "B1",
+      "ms": 12085,
+      "total": 8,
+      "withRef": 3,
+      "traceable": 3,
+      "traceRate": 1,
+      "coverageRate": 0.6,
+      "distinctReqs": 3,
+      "jdReqCount": 5,
+      "gaps": 1,
+      "judged": null,
+      "detail": [
+        {
+          "q": "两段实习经历里，哪段对你做测试工作有帮助？",
+          "ref": "",
+          "gap": false
+        },
+        {
+          "q": "你为什么想从AI开发方向转做软件测试？",
+          "ref": "",
+          "gap": false
+        },
+        {
+          "q": "毕设独立完成，你怎么验证自己写的功能没问题？",
+          "ref": "",
+          "gap": false
+        },
+        {
+          "q": "等价类和边界值你实际用过吗？举例说说怎么设计用例？",
+          "ref": "软件测试理论得懂，给你一个需求能自己把测试用例设计出来——等价类边界值这些别只是",
+          "gap": false
+        },
+        {
+          "q": "Postman或JMeter你接触过吗？接口测试怎么断言？",
+          "ref": "Postman 或者 JMeter 会用，接口测试不能只会点一点",
+          "gap": false
+        },
+        {
+          "q": "SSE流式追问如果中途断连，你怎么测试和兜底？",
+          "ref": "",
+          "gap": false
+        },
+        {
+          "q": "JWT鉴权过期和伪造token，你的测试点有哪些？",
+          "ref": "",
+          "gap": false
+        },
+        {
+          "q": "JD 要求「还有就是细心，沟通要顺畅」，你目前是什么水平？打算怎么补？",
+          "ref": "还有就是细心，沟通要顺畅",
+          "gap": true
+        }
+      ]
+    },
+    {
+      "id": "B2",
+      "ms": 20431,
+      "total": 8,
+      "withRef": 5,
+      "traceable": 5,
+      "traceRate": 1,
+      "coverageRate": 0.8,
+      "distinctReqs": 4,
+      "jdReqCount": 5,
+      "gaps": 2,
+      "judged": null,
+      "detail": [
+        {
+          "q": "人工智能专业为什么想做软件测试？",
+          "ref": "",
+          "gap": false
+        },
+        {
+          "q": "销售实习里门店陈列怎么体现你的细心？",
+          "ref": "还有就是细心，沟通要顺畅",
+          "gap": false
+        },
+        {
+          "q": "体育委员要协调哪些人？举一次沟通冲突的例子。",
+          "ref": "还有就是细心，沟通要顺畅",
+          "gap": false
+        },
+        {
+          "q": "给一个登录功能，你怎么用等价类和边界值设计用例？",
+          "ref": "软件测试理论得懂，给你一个需求能自己把测试用例设计出来——等价类边界值这些别只是",
+          "gap": false
+        },
+        {
+          "q": "Postman 或 JMeter 你用过吗？接口测试怎么断言？",
+          "ref": "Postman 或者 JMeter 会用，接口测试不能只会点一点",
+          "gap": true
+        },
+        {
+          "q": "Python 写过什么脚本？最复杂的一次写了什么？",
+          "ref": "Python 能写点简单的自动化脚本就行，不用多深",
+          "gap": true
+        },
+        {
+          "q": "机器学习课程作业里你怎么验证结果的正确性？",
+          "ref": "",
+          "gap": false
+        },
+        {
+          "q": "如果测试和开发对 bug 有分歧，你会怎么处理？",
+          "ref": "",
+          "gap": false
+        }
+      ]
+    },
+    {
+      "id": "C1",
+      "ms": 19957,
+      "total": 8,
+      "withRef": 4,
+      "traceable": 4,
+      "traceRate": 1,
+      "coverageRate": 0.8,
+      "distinctReqs": 4,
+      "jdReqCount": 5,
+      "gaps": 2,
+      "judged": null,
+      "detail": [
+        {
+          "q": "人工智能专业背景，为什么想转做新能源汽车零售？",
+          "ref": "",
+          "gap": false
+        },
+        {
+          "q": "岗位周末上班、排班制，你的实际接受度如何？",
+          "ref": "周末上班、排班制，这个提前说清楚，接受不了就别投了",
+          "gap": true
+        },
+        {
+          "q": "漳州玖宏食品销售实习里，你具体怎么维护区域客户？",
+          "ref": "有销售或服务类实习经历优先，没有我们也带，但得肯学",
+          "gap": false
+        },
+        {
+          "q": "AI面试教练的SSE流式追问是怎么实现的？",
+          "ref": "",
+          "gap": false
+        },
+        {
+          "q": "四维评分的维度和打分逻辑你是怎么定的？",
+          "ref": "",
+          "gap": false
+        },
+        {
+          "q": "sql.js和JWT鉴权为什么这么选，有什么取舍？",
+          "ref": "",
+          "gap": false
+        },
+        {
+          "q": "销售实习中客户拒绝或不搭理你时，你怎么应对的？",
+          "ref": "人得能聊，客户问刁钻问题不能卡壳",
+          "gap": false
+        },
+        {
+          "q": "月底冲量的高强度销售节奏你没有经历，打算怎么补？",
+          "ref": "抗压这个必须有，月底冲量的时候强度不小",
+          "gap": true
+        }
+      ]
+    },
+    {
+      "id": "C2",
+      "ms": 14488,
+      "total": 8,
+      "withRef": 4,
+      "traceable": 4,
+      "traceRate": 1,
+      "coverageRate": 0.75,
+      "distinctReqs": 3,
+      "jdReqCount": 4,
+      "gaps": 2,
+      "judged": null,
+      "detail": [
+        {
+          "q": "为什么人工智能专业想转做新能源汽车零售？",
+          "ref": "",
+          "gap": false
+        },
+        {
+          "q": "岗位是周末上班、排班制，你能接受吗？说说安排。",
+          "ref": "周末上班、排班制，这个提前说清楚，接受不了就别投了",
+          "gap": false
+        },
+        {
+          "q": "当体育委员时怎么带动不积极的同学？",
+          "ref": "",
+          "gap": false
+        },
+        {
+          "q": "在玖宏食品做门店陈列，你具体怎么调整陈列提升注意度的？",
+          "ref": "",
+          "gap": false
+        },
+        {
+          "q": "陈列时客户问过你产品成分或价格问题吗？怎么答的？",
+          "ref": "人得能聊，客户问刁钻问题不能卡壳",
+          "gap": false
+        },
+        {
+          "q": "你没有正式接待客户、应对刁钻提问的经历，打算怎么补这块能力？",
+          "ref": "人得能聊，客户问刁钻问题不能卡壳",
+          "gap": true
+        },
+        {
+          "q": "你经历过月底冲量这种高压节奏吗？没有的话打算怎么适应？",
+          "ref": "抗压这个必须有，月底冲量的时候强度不小",
+          "gap": true
+        },
+        {
+          "q": "实习只有1个月，是什么原因？现在回头看有什么遗憾？",
+          "ref": "",
+          "gap": false
+        }
+      ]
+    },
+    {
+      "id": "D1",
+      "ms": 11165,
+      "total": 8,
+      "withRef": 3,
+      "traceable": 3,
+      "traceRate": 1,
+      "coverageRate": 0.6,
+      "distinctReqs": 3,
+      "jdReqCount": 5,
+      "gaps": 2,
+      "judged": null,
+      "detail": [
+        {
+          "q": "为什么想从AI开发方向转做数据分析？",
+          "ref": "",
+          "gap": false
+        },
+        {
+          "q": "销售实习中有没有做过客户数据整理或简单分析？",
+          "ref": "",
+          "gap": false
+        },
+        {
+          "q": "你怎么理解数据分析师和开发岗日常工作差异？",
+          "ref": "",
+          "gap": false
+        },
+        {
+          "q": "四维评分的维度和权重怎么定的，依据是什么？",
+          "ref": "",
+          "gap": false
+        },
+        {
+          "q": "sql.js 为什么选它而不是 MySQL，有什么取舍？",
+          "ref": "SQL 必须熟练，多表关联、窗口函数这种不能现学",
+          "gap": false
+        },
+        {
+          "q": "简历解析用什么方案提取结构化字段，准确率如何？",
+          "ref": "",
+          "gap": false
+        },
+        {
+          "q": "「Tableau、Power BI 用过优先，没用过也行」这块，你在课程或项目里接触过吗？没做过的话准备怎么补？",
+          "ref": "Tableau、Power BI 用过优先，没用过也行",
+          "gap": true
+        },
+        {
+          "q": "JD 要求「表达能力要有，分析结论得讲得清楚，还得写成别人能照着执行的建」，你目前是什么水平？打算怎么补？",
+          "ref": "表达能力要有，分析结论得讲得清楚，还得写成别人能照着执行的建议",
+          "gap": true
+        }
+      ]
+    },
+    {
+      "id": "D2",
+      "ms": 9518,
+      "total": 8,
+      "withRef": 3,
+      "traceable": 3,
+      "traceRate": 1,
+      "coverageRate": 0.6,
+      "distinctReqs": 3,
+      "jdReqCount": 5,
+      "gaps": 2,
+      "judged": null,
+      "detail": [
+        {
+          "q": "AI 专业背景下，你为什么想做数据分析师而不是算法岗？",
+          "ref": "",
+          "gap": false
+        },
+        {
+          "q": "电梯维保实习里，你有没有做过数据整理或分析类的活？",
+          "ref": "",
+          "gap": false
+        },
+        {
+          "q": "你觉得自己做数据分析，优势和短板分别是什么？",
+          "ref": "",
+          "gap": false
+        },
+        {
+          "q": "你 SQL 用到什么程度？写过多表 JOIN 和窗口函数吗？",
+          "ref": "SQL 必须熟练，多表关联、窗口函数这种不能现学",
+          "gap": false
+        },
+        {
+          "q": "面试教练项目里，评分规则是怎么设计的？遇到过哪些边界情况？",
+          "ref": "",
+          "gap": false
+        },
+        {
+          "q": "接入大模型时，怎么控制生成的题目质量和稳定性？",
+          "ref": "",
+          "gap": false
+        },
+        {
+          "q": "「Tableau、Power BI 用过优先，没用过也行」这块，你在课程或项目里接触过吗？没做过的话准备怎么补？",
+          "ref": "Tableau、Power BI 用过优先，没用过也行",
+          "gap": true
+        },
+        {
+          "q": "JD 要求「表达能力要有，分析结论得讲得清楚，还得写成别人能照着执行的建」，你目前是什么水平？打算怎么补？",
+          "ref": "表达能力要有，分析结论得讲得清楚，还得写成别人能照着执行的建议",
+          "gap": true
+        }
+      ]
+    },
+    {
+      "id": "E1",
+      "ms": 14337,
+      "total": 8,
+      "withRef": 6,
+      "traceable": 6,
+      "traceRate": 1,
+      "coverageRate": 0.5555555555555556,
+      "distinctReqs": 5,
+      "jdReqCount": 9,
+      "gaps": 2,
+      "judged": null,
+      "detail": [
+        {
+          "q": "两段实习都不是技术岗，为什么选择走 AI 应用工程师方向？",
+          "ref": "",
+          "gap": false
+        },
+        {
+          "q": "你的项目是 Node.js 技术栈，为什么 JD 要求 Python，你怎么适配？",
+          "ref": "Python 要精通，FastAPI、Flask、Express 至少熟一个，异",
+          "gap": false
+        },
+        {
+          "q": "GPA 排名中游，你靠什么证明自己能胜任这个岗位？",
+          "ref": "",
+          "gap": false
+        },
+        {
+          "q": "SSE 流式追问时连接中断怎么处理，上下文如何恢复？",
+          "ref": "Python 要精通，FastAPI、Flask、Express 至少熟一个，异",
+          "gap": false
+        },
+        {
+          "q": "四维评分是让模型直接打分还是规则计算？如何保证评分稳定可复现？",
+          "ref": "得真做过大模型应用，知道 Prompt Engineering 的边界在哪，明白",
+          "gap": false
+        },
+        {
+          "q": "为什么选 sql.js 而不是 MySQL/PostgreSQL？部署上有什么隐患？",
+          "ref": "后端基础设施：关系型数据库、缓存、消息队列、容器化部署、CI/CD",
+          "gap": false
+        },
+        {
+          "q": "「To B 产品交付经验」这块，你在课程或项目里接触过吗？没做过的话准备怎么补？",
+          "ref": "To B 产品交付经验",
+          "gap": true
+        },
+        {
+          "q": "JD 要求「ASR/TTS 相关经验」，你目前是什么水平？打算怎么补？",
+          "ref": "ASR/TTS 相关经验",
+          "gap": true
+        }
+      ]
+    },
+    {
+      "id": "E2",
+      "ms": 7402,
+      "total": 8,
+      "withRef": 0,
+      "traceable": 0,
+      "traceRate": 0,
+      "coverageRate": 0,
+      "distinctReqs": 0,
+      "jdReqCount": 0,
+      "gaps": 0,
+      "judged": null,
+      "detail": [
+        {
+          "q": "AI面试教练这个毕设，为什么选Node.js后端而不是Python？",
+          "ref": "",
+          "gap": false
+        },
+        {
+          "q": "为什么选sql.js而不是MySQL或SQLite原生？",
+          "ref": "",
+          "gap": false
+        },
+        {
+          "q": "两段实习和AI开发岗位，你怎么建立关联？",
+          "ref": "",
+          "gap": false
+        },
+        {
+          "q": "SSE流式追问是怎么实现的？断线或中断怎么处理？",
+          "ref": "",
+          "gap": false
+        },
+        {
+          "q": "四维评分的维度怎么设计的？打分靠什么保证稳定？",
+          "ref": "",
+          "gap": false
+        },
+        {
+          "q": "简历解析用了什么方案？解析失败率如何？",
+          "ref": "",
+          "gap": false
+        },
+        {
+          "q": "CNN手写数字识别，网络结构和过拟合处理讲一下？",
+          "ref": "",
+          "gap": false
+        },
+        {
+          "q": "容器化部署具体怎么做的？Dockerfile写了几层？",
+          "ref": "",
+          "gap": false
+        }
+      ]
+    },
+    {
+      "id": "E3",
+      "ms": 29792,
+      "total": 8,
+      "withRef": 5,
+      "traceable": 4,
+      "traceRate": 0.8,
+      "coverageRate": 0.4,
+      "distinctReqs": 2,
+      "jdReqCount": 5,
+      "gaps": 2,
+      "judged": null,
+      "detail": [
+        {
+          "q": "人工智能专业背景，为什么想转做会计岗位？",
+          "ref": "",
+          "gap": false
+        },
+        {
+          "q": "通力电梯巡检记录和玖宏客户维护中，哪些经验能迁移到财务工作？",
+          "ref": "",
+          "gap": false
+        },
+        {
+          "q": "你的四维评分口径如何统一？和会计准则下统一计量口径有何相通之处？",
+          "ref": "企业会计准则和税法要熟，这个不能含糊",
+          "gap": true
+        },
+        {
+          "q": "接入大模型做财税问答时，如何防止税法口径错误输出？",
+          "ref": "熟悉税法",
+          "gap": false
+        },
+        {
+          "q": "若用金蝶导出账套数据，你的 Python 脚本如何对接做自动化核对？",
+          "ref": "金蝶或者用友至少会一个",
+          "gap": false
+        },
+        {
+          "q": "金蝶或用友你实际操作过吗？打算怎么补这块？",
+          "ref": "金蝶或者用友至少会一个",
+          "gap": true
+        },
+        {
+          "q": "企业会计准则和税法你目前掌握到什么程度，有无系统学习计划？",
+          "ref": "企业会计准则和税法要熟，这个不能含糊",
+          "gap": false
+        },
+        {
+          "q": "专业排名 74/179，你如何看待并规划后续学业与考证？",
+          "ref": "",
+          "gap": false
+        }
+      ]
+    },
+    {
+      "id": "S1",
+      "ms": 12845,
+      "total": 8,
+      "withRef": 2,
+      "traceable": 2,
+      "traceRate": 1,
+      "coverageRate": 0.4,
+      "distinctReqs": 2,
+      "jdReqCount": 5,
+      "gaps": 1,
+      "judged": null,
+      "detail": [
+        {
+          "q": "为什么想投AI应用开发岗？",
+          "ref": "",
+          "gap": false
+        },
+        {
+          "q": "两段实习经历对你做工程有何帮助？",
+          "ref": "",
+          "gap": false
+        },
+        {
+          "q": "毕设里你独立遇到的最大坑是什么？",
+          "ref": "",
+          "gap": false
+        },
+        {
+          "q": "SSE流式追问如何处理断连与追问上下文？",
+          "ref": "",
+          "gap": false
+        },
+        {
+          "q": "四维评分维度怎么定？如何保证评分稳定？",
+          "ref": "",
+          "gap": false
+        },
+        {
+          "q": "简历解析用什么实现？解析失败怎么兜底？",
+          "ref": "后端那些基本功要有：常见后端开发、数据库、接口怎么设计、系统怎么部署上线，学校里",
+          "gap": false
+        },
+        {
+          "q": "CNN从98.6到99+，你会先从哪里改进？",
+          "ref": "",
+          "gap": false
+        },
+        {
+          "q": "JD 要求「最后一点比较看重：给你一个模糊的业务需求，能不能自己拆成可执」，你目前是什么水平？打算怎么补？",
+          "ref": "最后一点比较看重：给你一个模糊的业务需求，能不能自己拆成可执行的工程方案",
+          "gap": true
+        }
+      ]
+    },
+    {
+      "id": "S2",
+      "ms": 15369,
+      "total": 8,
+      "withRef": 4,
+      "traceable": 4,
+      "traceRate": 1,
+      "coverageRate": 0.8,
+      "distinctReqs": 4,
+      "jdReqCount": 5,
+      "gaps": 1,
+      "judged": null,
+      "detail": [
+        {
+          "q": "为什么想找AI应用开发岗，而不是纯后端或算法岗？",
+          "ref": "",
+          "gap": false
+        },
+        {
+          "q": "毕设里为什么选智谱GLM而不是其他模型？",
+          "ref": "",
+          "gap": false
+        },
+        {
+          "q": "两段非技术实习对你做产品有什么帮助？",
+          "ref": "",
+          "gap": false
+        },
+        {
+          "q": "SSE流式追问怎么实现的，断连后如何恢复上下文？",
+          "ref": "后端那些基本功要有：常见后端开发、数据库、接口怎么设计、系统怎么部署上线，学校里",
+          "gap": false
+        },
+        {
+          "q": "简历解析用什么方案，解析失败或格式混乱怎么兜底？",
+          "ref": "最后一点比较看重：给你一个模糊的业务需求，能不能自己拆成可执行的工程方案",
+          "gap": true
+        },
+        {
+          "q": "四维评分的Prompt怎么设计，如何保证评分稳定不漂移？",
+          "ref": "另外对 Prompt、RAG、Function Calling、Agent、Em",
+          "gap": false
+        },
+        {
+          "q": "CNN项目98.6%用什么网络和数据增强，误识样本分析过吗？",
+          "ref": "",
+          "gap": false
+        },
+        {
+          "q": "JD要求Go/Java/TypeScript至少一门，你目前只会JavaScript，打算怎么补TypeScript？",
+          "ref": "写代码这块，Python 是主力，Go、Java、TypeScript 至少得会",
+          "gap": false
+        }
+      ]
+    }
+  ],
+  "traceRate": 0.9846153846153847,
+  "gapPerCase": 1.411764705882353,
+  "fixtures": "fixtures-dirty.json"
+}

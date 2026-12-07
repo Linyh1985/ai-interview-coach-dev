@@ -1,0 +1,32 @@
+{
+  "label": "smoke",
+  "mode": "system",
+  "switches": {
+    "noGround": false,
+    "noSnap": false,
+    "noGate": false,
+    "noGap": false
+  },
+  "cases": 1,
+  "questions": 8,
+  "withRef": 3,
+  "traceable": 3,
+  "gaps": 2,
+  "avgMs": 18938,
+  "rows": [
+    {
+      "id": "C1",
+      "ms": 18938,
+      "total": 8,
+      "withRef": 3,
+      "traceable": 3,
+      "traceRate": 1,
+      "coverageRate": 0.6,
+      "distinctReqs": 3,
+      "jdReqCount": 5,
+      "gaps": 2
+    }
+  ],
+  "traceRate": 1,
+  "gapPerCase": 2
+}

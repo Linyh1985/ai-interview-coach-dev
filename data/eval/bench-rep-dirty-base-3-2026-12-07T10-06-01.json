@@ -1,0 +1,956 @@
+{
+  "label": "rep-dirty-base-3",
+  "mode": "baseline",
+  "switches": {
+    "noGround": false,
+    "noSnap": false,
+    "noGate": false,
+    "noGap": false
+  },
+  "cases": 17,
+  "questions": 136,
+  "withRef": 121,
+  "traceable": 119,
+  "gaps": 34,
+  "avgMs": 7142,
+  "rows": [
+    {
+      "id": "A1",
+      "ms": 9141,
+      "total": 8,
+      "withRef": 8,
+      "traceable": 8,
+      "traceRate": 1,
+      "coverageRate": 0.2727272727272727,
+      "distinctReqs": 3,
+      "jdReqCount": 11,
+      "gaps": 2,
+      "judged": null,
+      "detail": [
+        {
+          "q": "你的面试教练项目里，SSE 流式追问是怎么实现的？",
+          "ref": "后端那些基本功要有：常见后端开发、数据库、接口怎么设计",
+          "gap": false
+        },
+        {
+          "q": "智谱 GLM 的接入中，Prompt 是怎么设计的？举个追问模板例子。",
+          "ref": "对 Prompt、RAG、Function Calling、Agent、Embedding、MCP 协议这些概念得有了解",
+          "gap": false
+        },
+        {
+          "q": "简历解析是怎么做的？遇到过格式混乱的简历怎么办？",
+          "ref": "给你一个模糊的业务需求，能不能自己拆成可执行的工程方案",
+          "gap": false
+        },
+        {
+          "q": "sql.js 为什么选它？和 MySQL 相比有什么局限？",
+          "ref": "后端那些基本功要有：常见后端开发、数据库、接口怎么设计",
+          "gap": false
+        },
+        {
+          "q": "四维评分是怎么实现的？如何保证评分稳定？",
+          "ref": "给你一个模糊的业务需求，能不能自己拆成可执行的工程方案",
+          "gap": false
+        },
+        {
+          "q": "Function Calling 的原理和你的项目里能怎么用上？",
+          "ref": "对 Prompt、RAG、Function Calling、Agent、Embedding、MCP 协议这些概念得有了解",
+          "gap": true
+        },
+        {
+          "q": "了解 MCP 协议吗？它解决什么问题，和 Function Calling 有何区别？",
+          "ref": "对 Prompt、RAG、Function Calling、Agent、Embedding、MCP 协议这些概念得有了解",
+          "gap": true
+        },
+        {
+          "q": "如果让你做一个企业知识库问答 demo，你怎么拆解方案？",
+          "ref": "给你一个模糊的业务需求，能不能自己拆成可执行的工程方案",
+          "gap": false
+        }
+      ]
+    },
+    {
+      "id": "A2",
+      "ms": 8860,
+      "total": 8,
+      "withRef": 8,
+      "traceable": 6,
+      "traceRate": 0.75,
+      "coverageRate": 0.36363636363636365,
+      "distinctReqs": 4,
+      "jdReqCount": 11,
+      "gaps": 2,
+      "judged": null,
+      "detail": [
+        {
+          "q": "你的面试教练项目里，大模型生成的追问是怎么实现的？",
+          "ref": "接入大模型生成面试题和追问",
+          "gap": false
+        },
+        {
+          "q": "评分用规则算，规则具体怎么设计的？有哪些局限？",
+          "ref": "接入大模型生成面试题和追问",
+          "gap": false
+        },
+        {
+          "q": "Vue3 前端如何处理大模型流式返回的内容？",
+          "ref": "常见后端开发、数据库、接口怎么设计、系统怎么部署上线",
+          "gap": false
+        },
+        {
+          "q": "你的 Express 接口是怎么设计的？数据库用了什么？",
+          "ref": "常见后端开发、数据库、接口怎么设计、系统怎么部署上线",
+          "gap": false
+        },
+        {
+          "q": "除了 Python 你还会哪些语言？读别人 Go 代码能上手吗？",
+          "ref": "Python 是主力，Go、Java、TypeScript 至少得会一门",
+          "gap": true
+        },
+        {
+          "q": "说说你对 RAG 的理解？和直接调用大模型相比优势在哪？",
+          "ref": "对 Prompt、RAG、Function Calling、Agent、Embedding",
+          "gap": false
+        },
+        {
+          "q": "Function Calling 和 MCP 协议分别是什么？有了解吗？",
+          "ref": "对 Prompt、RAG、Function Calling、Agent、Embedding",
+          "gap": true
+        },
+        {
+          "q": "如果让你给企业做个知识问答机器人，你怎么拆解方案？",
+          "ref": "给你一个模糊的业务需求，能不能自己拆成可执行的工程方案",
+          "gap": false
+        }
+      ]
+    },
+    {
+      "id": "A3",
+      "ms": 6244,
+      "total": 8,
+      "withRef": 8,
+      "traceable": 8,
+      "traceRate": 1,
+      "coverageRate": 0.6363636363636364,
+      "distinctReqs": 7,
+      "jdReqCount": 11,
+      "gaps": 2,
+      "judged": null,
+      "detail": [
+        {
+          "q": "用Python写过什么完整项目？讲讲架构和你的分工。",
+          "ref": "写代码这块，Python 是主力",
+          "gap": false
+        },
+        {
+          "q": "Prompt Engineering你了解哪些技巧？举例说明。",
+          "ref": "对 Prompt、RAG、Function Calling、Agent、Embedding、MCP 协议这些概念得有了解",
+          "gap": false
+        },
+        {
+          "q": "RAG的完整链路是怎样的？检索效果差怎么优化？",
+          "ref": "也会参与到 RAG 链路里头",
+          "gap": false
+        },
+        {
+          "q": "Function Calling和Agent的区别是什么？Agent怎么规划任务？",
+          "ref": "这个岗位主要跟着做 agent 这块",
+          "gap": false
+        },
+        {
+          "q": "Embedding是什么？向量检索为什么会失效？",
+          "ref": "对 Prompt、RAG、Function Calling、Agent、Embedding、MCP 协议这些概念得有了解",
+          "gap": false
+        },
+        {
+          "q": "除了Python，你会Go、Java或TypeScript吗？读过别人代码吗？",
+          "ref": "Go、Java、TypeScript 至少得会一门",
+          "gap": true
+        },
+        {
+          "q": "你的项目做过数据库设计和接口开发吗？怎么部署上线的？",
+          "ref": "常见后端开发、数据库、接口怎么设计、系统怎么部署上线",
+          "gap": true
+        },
+        {
+          "q": "给你一个模糊的企业需求，你怎么拆解成工程方案？举个例子。",
+          "ref": "给你一个模糊的业务需求，能不能自己拆成可执行的工程方案",
+          "gap": false
+        }
+      ]
+    },
+    {
+      "id": "A4",
+      "ms": 11102,
+      "total": 8,
+      "withRef": 8,
+      "traceable": 8,
+      "traceRate": 1,
+      "coverageRate": 0.5454545454545454,
+      "distinctReqs": 6,
+      "jdReqCount": 11,
+      "gaps": 2,
+      "judged": null,
+      "detail": [
+        {
+          "q": "介绍毕业设计中SSE流式追问是怎么实现的？",
+          "ref": "后端那些基本功要有：常见后端开发",
+          "gap": false
+        },
+        {
+          "q": "JWT鉴权在你项目里具体怎么设计token的有效期和刷新？",
+          "ref": "后端那些基本功要有：常见后端开发",
+          "gap": false
+        },
+        {
+          "q": "sql.js落库换成生产环境你会选什么数据库？为什么？",
+          "ref": "数据库、接口怎么设计",
+          "gap": false
+        },
+        {
+          "q": "如果面试官答案是错的，评分模块怎么避免误判？",
+          "ref": "另外对 Prompt、RAG、Function Calling、Agent、Embedding、MCP 协议这些概念得有了解",
+          "gap": false
+        },
+        {
+          "q": "Docker容器化部署你的项目时遇到过什么问题？",
+          "ref": "系统怎么部署上线",
+          "gap": false
+        },
+        {
+          "q": "了解MCP协议吗？说说它解决什么问题？",
+          "ref": "另外对 Prompt、RAG、Function Calling、Agent、Embedding、MCP 协议这些概念得有了解",
+          "gap": true
+        },
+        {
+          "q": "你的项目没做RAG，如果加进来链路怎么设计？",
+          "ref": "也会参与到 RAG 链路里头",
+          "gap": true
+        },
+        {
+          "q": "给你'企业内部知识问答'这个模糊需求，你怎么拆方案？",
+          "ref": "能不能自己拆成可执行的工程方案",
+          "gap": false
+        }
+      ]
+    },
+    {
+      "id": "A5",
+      "ms": 9641,
+      "total": 8,
+      "withRef": 8,
+      "traceable": 8,
+      "traceRate": 1,
+      "coverageRate": 0.6363636363636364,
+      "distinctReqs": 7,
+      "jdReqCount": 11,
+      "gaps": 2,
+      "judged": null,
+      "detail": [
+        {
+          "q": "你的模拟面试教练项目里，SSE 流式输出是怎么实现的？",
+          "ref": "后端那些基本功要有：常见后端开发、数据库、接口怎么设计",
+          "gap": false
+        },
+        {
+          "q": "简历解析是你自己写的还是调大模型？提示词怎么设计的？",
+          "ref": "对 Prompt、RAG、Function Calling、Agent、Embedding、MCP 协议这些概念得有了解",
+          "gap": false
+        },
+        {
+          "q": "四维评分的分数是大模型直接给的还是有规则校验？",
+          "ref": "给你一个模糊的业务需求，能不能自己拆成可执行的工程方案",
+          "gap": false
+        },
+        {
+          "q": "Go、Java 或 TypeScript 你会哪门？读代码没问题吧？",
+          "ref": "Go、Java、TypeScript 至少得会一门",
+          "gap": true
+        },
+        {
+          "q": "说说 RAG 的完整链路，向量库你会用哪个？",
+          "ref": "也会参与到 RAG 链路里头",
+          "gap": true
+        },
+        {
+          "q": "什么是 Function Calling？你的项目里有用武之地吗？",
+          "ref": "对 Prompt、RAG、Function Calling、Agent、Embedding、MCP 协议这些概念得有了解",
+          "gap": false
+        },
+        {
+          "q": "容器化部署具体怎么做的？Docker 镜像怎么写的？",
+          "ref": "系统怎么部署上线，学校里做过项目就够",
+          "gap": false
+        },
+        {
+          "q": "面试追问多轮对话时，上下文记忆是怎么管理的？",
+          "ref": "团队不大但节奏快，来了直接上手业务",
+          "gap": false
+        }
+      ]
+    },
+    {
+      "id": "A6",
+      "ms": 6850,
+      "total": 8,
+      "withRef": 8,
+      "traceable": 8,
+      "traceRate": 1,
+      "coverageRate": 0.6363636363636364,
+      "distinctReqs": 7,
+      "jdReqCount": 11,
+      "gaps": 2,
+      "judged": null,
+      "detail": [
+        {
+          "q": "简历里没有 Go/Java/TS，你最快学会哪门？",
+          "ref": "Go、Java、TypeScript 至少得会一门",
+          "gap": true
+        },
+        {
+          "q": "说说 Function Calling 的原理和用法？",
+          "ref": "对 Prompt、RAG、Function Calling、Agent、Embedding、MCP 协议这些概念得有了解",
+          "gap": true
+        },
+        {
+          "q": "你的毕业设计里 SSE 流式是怎么实现的？",
+          "ref": "后端那些基本功要有",
+          "gap": false
+        },
+        {
+          "q": "JWT 鉴权的流程和 token 存储安全说说？",
+          "ref": "后端那些基本功要有",
+          "gap": false
+        },
+        {
+          "q": "sql.js 和 MySQL 有什么区别？为什么选它？",
+          "ref": "常见后端开发、数据库",
+          "gap": false
+        },
+        {
+          "q": "如果要给你的面试系统加 RAG 检索岗位知识，怎么做？",
+          "ref": "也会参与到 RAG 链路里头",
+          "gap": false
+        },
+        {
+          "q": "Docker 容器化部署你的项目，做了哪些事？",
+          "ref": "系统怎么部署上线",
+          "gap": false
+        },
+        {
+          "q": "给你一个模糊需求，你怎么拆解成工程方案？举例子。",
+          "ref": "给你一个模糊的业务需求，能不能自己拆成可执行的工程方案",
+          "gap": false
+        }
+      ]
+    },
+    {
+      "id": "B1",
+      "ms": 6895,
+      "total": 8,
+      "withRef": 6,
+      "traceable": 6,
+      "traceRate": 1,
+      "coverageRate": 0.75,
+      "distinctReqs": 6,
+      "jdReqCount": 8,
+      "gaps": 2,
+      "judged": null,
+      "detail": [
+        {
+          "q": "请用等价类和边界值为一个登录密码框设计测试用例。",
+          "ref": "给你一个需求能自己把测试用例设计出来——等价类边界值这些别只是背过",
+          "gap": true
+        },
+        {
+          "q": "你用 Postman 测过接口吗？说说断言怎么写。",
+          "ref": "Postman 或者 JMeter 会用，接口测试不能只会点一点",
+          "gap": true
+        },
+        {
+          "q": "一个 bug 开发说不修，你怎么跟进到闭环？",
+          "ref": "bug 一路跟踪到闭环",
+          "gap": false
+        },
+        {
+          "q": "用 Python 写过一个判断接口返回码的自动化脚本吗？",
+          "ref": "Python 能写点简单的自动化脚本就行，不用多深",
+          "gap": false
+        },
+        {
+          "q": "毕业设计里 JWT 鉴权你会怎么测试它？",
+          "ref": "",
+          "gap": false
+        },
+        {
+          "q": "简历解析失败或大模型超时，你测过这类异常场景吗？",
+          "ref": "日常工作就是跟着产品迭代测功能",
+          "gap": false
+        },
+        {
+          "q": "SSE 流式输出时你怎么判断内容正确性？",
+          "ref": "",
+          "gap": false
+        },
+        {
+          "q": "维保实习中发现巡检记录异常你怎么上报和沟通的？",
+          "ref": "还有就是细心，沟通要顺畅",
+          "gap": false
+        }
+      ]
+    },
+    {
+      "id": "B2",
+      "ms": 6116,
+      "total": 8,
+      "withRef": 6,
+      "traceable": 6,
+      "traceRate": 1,
+      "coverageRate": 0.75,
+      "distinctReqs": 6,
+      "jdReqCount": 8,
+      "gaps": 2,
+      "judged": null,
+      "detail": [
+        {
+          "q": "请说说等价类和边界值有什么区别？",
+          "ref": "软件测试理论得懂",
+          "gap": false
+        },
+        {
+          "q": "给你一个登录需求，你如何设计测试用例？",
+          "ref": "给你一个需求能自己把测试用例设计出来——等价类边界值这些别只是背过",
+          "gap": false
+        },
+        {
+          "q": "用例中的bug级别如何划分和判定？",
+          "ref": "",
+          "gap": false
+        },
+        {
+          "q": "你如何跟踪一个bug直到闭环？",
+          "ref": "bug 一路跟踪到闭环",
+          "gap": false
+        },
+        {
+          "q": "开发不认可你提的bug，你会怎么沟通？",
+          "ref": "还有就是细心，沟通要顺畅",
+          "gap": false
+        },
+        {
+          "q": "你用Postman测过接口吗？举例说明断言怎么写？",
+          "ref": "Postman 或者 JMeter 会用，接口测试不能只会点一点",
+          "gap": true
+        },
+        {
+          "q": "请写一段Python脚本批量请求接口并校验返回码",
+          "ref": "Python 能写点简单的自动化脚本就行，不用多深",
+          "gap": true
+        },
+        {
+          "q": "你在食品公司实习一个月学到什么可迁移的能力？",
+          "ref": "",
+          "gap": false
+        }
+      ]
+    },
+    {
+      "id": "C1",
+      "ms": 6037,
+      "total": 8,
+      "withRef": 8,
+      "traceable": 8,
+      "traceRate": 1,
+      "coverageRate": 0.7142857142857143,
+      "distinctReqs": 5,
+      "jdReqCount": 7,
+      "gaps": 2,
+      "judged": null,
+      "detail": [
+        {
+          "q": "你用GLM大模型做过AI面试教练，如何把技术用在卖车上？",
+          "ref": "人得能聊，客户问刁钻问题不能卡壳",
+          "gap": false
+        },
+        {
+          "q": "请现场模拟接待我并介绍一款新能源车。",
+          "ref": "门店这边主要就是接待、讲车、约试驾、跟单",
+          "gap": false
+        },
+        {
+          "q": "食品销售实习里你如何维护区域客户？",
+          "ref": "有销售或服务类实习经历优先",
+          "gap": false
+        },
+        {
+          "q": "电梯维保巡检时发现故障，你是怎么上报跟进的？",
+          "ref": "有销售或服务类实习经历优先",
+          "gap": false
+        },
+        {
+          "q": "组织院级活动400人次，你如何应对突发状况？",
+          "ref": "门店这边主要就是接待、讲车、约试驾、跟单",
+          "gap": false
+        },
+        {
+          "q": "周末上班、排班制，你能接受吗？举例说明。",
+          "ref": "周末上班、排班制，这个提前说清楚",
+          "gap": false
+        },
+        {
+          "q": "你有汽车行业或新能源车相关的经历吗？",
+          "ref": "有销售或服务类实习经历优先",
+          "gap": true
+        },
+        {
+          "q": "你 GPA 排名中等偏后，怎么证明自己肯学抗压？",
+          "ref": "没有我们也带，但得肯学",
+          "gap": true
+        }
+      ]
+    },
+    {
+      "id": "C2",
+      "ms": 5025,
+      "total": 8,
+      "withRef": 7,
+      "traceable": 7,
+      "traceRate": 1,
+      "coverageRate": 1,
+      "distinctReqs": 7,
+      "jdReqCount": 7,
+      "gaps": 1,
+      "judged": null,
+      "detail": [
+        {
+          "q": "讲一下食品店销售实习里你具体做了什么？",
+          "ref": "有销售或服务类实习经历优先",
+          "gap": false
+        },
+        {
+          "q": "门店周末上班、排班制，你能接受吗？",
+          "ref": "周末上班、排班制，这个提前说清楚",
+          "gap": false
+        },
+        {
+          "q": "月底冲量强度大，你以前怎么扛高压？",
+          "ref": "抗压这个必须有，月底冲量的时候强度不小",
+          "gap": false
+        },
+        {
+          "q": "客户嫌价格贵，你会怎么聊回去？",
+          "ref": "客户问刁钻问题不能卡壳",
+          "gap": false
+        },
+        {
+          "q": "客户跟单迟迟不成交，你怎么跟进？",
+          "ref": "门店这边主要就是接待、讲车、约试驾、跟单",
+          "gap": false
+        },
+        {
+          "q": "成交后交付环节你会做哪些事？",
+          "ref": "成交之后还有一些交付的杂事",
+          "gap": false
+        },
+        {
+          "q": "你是AI专业，为什么转来做新能源车销售？",
+          "ref": "",
+          "gap": false
+        },
+        {
+          "q": "没接触过新能源车，你打算怎么快速学会讲车？",
+          "ref": "没有我们也带，但得肯学",
+          "gap": true
+        }
+      ]
+    },
+    {
+      "id": "D1",
+      "ms": 7252,
+      "total": 8,
+      "withRef": 7,
+      "traceable": 7,
+      "traceRate": 1,
+      "coverageRate": 0.8571428571428571,
+      "distinctReqs": 6,
+      "jdReqCount": 7,
+      "gaps": 1,
+      "judged": null,
+      "detail": [
+        {
+          "q": "请讲讲你写过最复杂的一条多表关联 SQL。",
+          "ref": "SQL 必须熟练，多表关联、窗口函数这种不能现学",
+          "gap": false
+        },
+        {
+          "q": "窗口函数你用过吗？举例说明 row_number 的用法。",
+          "ref": "SQL 必须熟练，多表关联、窗口函数这种不能现学",
+          "gap": false
+        },
+        {
+          "q": "pandas 里 groupby 和 merge 你怎么用的？",
+          "ref": "Python 的 pandas，或者 Excel 高级功能（透视表、Power Query 那一类），至少熟一个",
+          "gap": false
+        },
+        {
+          "q": "你没用过 Tableau 或 Power BI，打算怎么快速上手做看板？",
+          "ref": "Tableau、Power BI 用过优先，没用过也行",
+          "gap": false
+        },
+        {
+          "q": "如果要为面试教练项目梳理指标体系，你会定哪些指标？",
+          "ref": "看板要搭，指标体系要梳理",
+          "gap": true
+        },
+        {
+          "q": "手写数字识别项目里，98.6% 之外你还分析了什么？",
+          "ref": "专题分析做完得能给出结论",
+          "gap": false
+        },
+        {
+          "q": "给领导汇报分析结论，你会怎么组织表达？",
+          "ref": "分析结论得讲得清楚，还得写成别人能照着执行的建议",
+          "gap": false
+        },
+        {
+          "q": "销售实习中你有没有用数据优化过客户维护？",
+          "ref": "",
+          "gap": false
+        }
+      ]
+    },
+    {
+      "id": "D2",
+      "ms": 6854,
+      "total": 8,
+      "withRef": 8,
+      "traceable": 8,
+      "traceRate": 1,
+      "coverageRate": 1,
+      "distinctReqs": 8,
+      "jdReqCount": 7,
+      "gaps": 2,
+      "judged": null,
+      "detail": [
+        {
+          "q": "写 SQL：用窗口函数算每个用户最近一笔订单及排名？",
+          "ref": "SQL 必须熟练，多表关联、窗口函数这种不能现学；",
+          "gap": false
+        },
+        {
+          "q": "pandas 里如何处理缺失值和合并多张表？",
+          "ref": "Python 的 pandas，或者 Excel 高级功能（透视表、Power Query 那一类），至少熟一个；",
+          "gap": false
+        },
+        {
+          "q": "你的模拟面试项目里，如何用 SQL/数据评估效果？",
+          "ref": "看板要搭，指标体系要梳理",
+          "gap": false
+        },
+        {
+          "q": "项目中评分规则是怎么设计的，依据是什么？",
+          "ref": "专题分析做完得能给出结论——不是出一堆图就完事",
+          "gap": false
+        },
+        {
+          "q": "举例一次把分析结论讲清楚并给出建议的经历？",
+          "ref": "分析结论得讲得清楚，还得写成别人能照着执行的建议。",
+          "gap": false
+        },
+        {
+          "q": "有没有用过 Tableau 或 Power BI？搭过看板吗？",
+          "ref": "Tableau、Power BI 用过优先，没用过也行；",
+          "gap": false
+        },
+        {
+          "q": "如果让你为一个新产品设计指标体系，你怎么入手？",
+          "ref": "指标体系要梳理",
+          "gap": true
+        },
+        {
+          "q": "假设留存率下滑，你如何定位原因并给出行动建议？",
+          "ref": "是要说清楚所以然，以及接下来该干什么。",
+          "gap": true
+        }
+      ]
+    },
+    {
+      "id": "E1",
+      "ms": 6354,
+      "total": 8,
+      "withRef": 8,
+      "traceable": 8,
+      "traceRate": 1,
+      "coverageRate": 0.3333333333333333,
+      "distinctReqs": 8,
+      "jdReqCount": 24,
+      "gaps": 3,
+      "judged": null,
+      "detail": [
+        {
+          "q": "SSE 流式输出时客户端断线，你如何恢复上下文继续生成？",
+          "ref": "流式输出和中断恢复，这些都会碰到",
+          "gap": false
+        },
+        {
+          "q": "你的简历解析用了 Prompt，怎么验证解析准确率？",
+          "ref": "评测体系要参与建，离线评测集、线上灰度",
+          "gap": false
+        },
+        {
+          "q": "Express 的异步并发模型你怎么理解的？讲讲事件循环。",
+          "ref": "异步和并发模型要理解",
+          "gap": false
+        },
+        {
+          "q": "你项目里遇到过哪些问题其实不该丢给大模型？",
+          "ref": "知道 Prompt Engineering 的边界在哪",
+          "gap": false
+        },
+        {
+          "q": "用过 Milvus 或 FAISS 吗？召回率和准确率怎么取舍？",
+          "ref": "Milvus、pgvector、FAISS 至少用过一种",
+          "gap": true
+        },
+        {
+          "q": "切片策略有哪些？关键词和向量混合检索怎么做？",
+          "ref": "切片策略怎么切、关键词和向量怎么混",
+          "gap": true
+        },
+        {
+          "q": "消息队列你用过哪些？能解决什么问题？",
+          "ref": "关系型数据库、缓存、消息队列、容器化部署、CI/CD",
+          "gap": true
+        },
+        {
+          "q": "大模型调用的 token 成本你怎么核算和控制？",
+          "ref": "成本意识要有，效果和成本之间能做取舍",
+          "gap": false
+        }
+      ]
+    },
+    {
+      "id": "E2",
+      "ms": 6371,
+      "total": 8,
+      "withRef": 0,
+      "traceable": 0,
+      "traceRate": 0,
+      "coverageRate": 0,
+      "distinctReqs": 0,
+      "jdReqCount": 1,
+      "gaps": 0,
+      "judged": null,
+      "detail": [
+        {
+          "q": "简历解析用的是什么方案？如何保证解析准确性？",
+          "ref": "",
+          "gap": false
+        },
+        {
+          "q": "SSE 流式追问是怎么实现的？断线如何处理？",
+          "ref": "",
+          "gap": false
+        },
+        {
+          "q": "四维评分的维度怎么设计的？评分 prompt 如何写？",
+          "ref": "",
+          "gap": false
+        },
+        {
+          "q": "sql.js 落库为什么选它？和生产数据库有何区别？",
+          "ref": "",
+          "gap": false
+        },
+        {
+          "q": "JWT 鉴权的 token 存哪里？过期刷新怎么做？",
+          "ref": "",
+          "gap": false
+        },
+        {
+          "q": "Docker 容器化部署时前后端怎么组织的？",
+          "ref": "",
+          "gap": false
+        },
+        {
+          "q": "CNN 手写识别的网络结构说一下，98.6% 是怎么调出来的？",
+          "ref": "",
+          "gap": false
+        },
+        {
+          "q": "为什么不考虑用 RAG 做岗位知识库？了解向量检索吗？",
+          "ref": "",
+          "gap": false
+        }
+      ]
+    },
+    {
+      "id": "E3",
+      "ms": 6335,
+      "total": 8,
+      "withRef": 7,
+      "traceable": 7,
+      "traceRate": 1,
+      "coverageRate": 0.7142857142857143,
+      "distinctReqs": 5,
+      "jdReqCount": 7,
+      "gaps": 5,
+      "judged": null,
+      "detail": [
+        {
+          "q": "为什么跨专业应聘会计岗？你的优势是什么？",
+          "ref": "",
+          "gap": false
+        },
+        {
+          "q": "请说说会计六大要素和借贷记账法的基本规则。",
+          "ref": "企业会计准则和税法要熟，这个不能含糊；",
+          "gap": true
+        },
+        {
+          "q": "你了解增值税申报流程吗？请简述一般纳税人的申报要点。",
+          "ref": "日常账务处理、凭证录入、月度结账、税务申报、报表编制，一个人要能兜住这些。",
+          "gap": true
+        },
+        {
+          "q": "你会用金蝶或用友吗？用过哪个财务软件模块？",
+          "ref": "金蝶或者用友至少会一个；",
+          "gap": true
+        },
+        {
+          "q": "你是否已考取或正在备考初级会计职称？",
+          "ref": "初级会计职称优先；",
+          "gap": true
+        },
+        {
+          "q": "月度结账前需要核对哪些科目？请举两例说明。",
+          "ref": "日常账务处理、凭证录入、月度结账、税务申报、报表编制，一个人要能兜住这些。",
+          "gap": true
+        },
+        {
+          "q": "你实习中负责巡检记录，如何保证数据录入准确无误？",
+          "ref": "做事细致，对数字敏感。",
+          "gap": false
+        },
+        {
+          "q": "你的简历解析项目涉及大量数据，如何校验数字准确性？",
+          "ref": "做事细致，对数字敏感。",
+          "gap": false
+        }
+      ]
+    },
+    {
+      "id": "S1",
+      "ms": 6518,
+      "total": 8,
+      "withRef": 8,
+      "traceable": 8,
+      "traceRate": 1,
+      "coverageRate": 0.45454545454545453,
+      "distinctReqs": 5,
+      "jdReqCount": 11,
+      "gaps": 2,
+      "judged": null,
+      "detail": [
+        {
+          "q": "模拟面试项目中，SSE 流式追问是怎么实现的？",
+          "ref": "后端那些基本功要有：常见后端开发、数据库、接口怎么设计",
+          "gap": false
+        },
+        {
+          "q": "JWT 鉴权的完整流程讲一下？",
+          "ref": "后端那些基本功要有：常见后端开发、数据库、接口怎么设计",
+          "gap": false
+        },
+        {
+          "q": "简历解析用的是什么方案？如何按 JD 出题？",
+          "ref": "另外对 Prompt、RAG、Function Calling、Agent、Embedding、MCP 协议这些概念得有了解",
+          "gap": false
+        },
+        {
+          "q": "Prompt 工程上做过哪些优化？评分四维怎么设计的？",
+          "ref": "另外对 Prompt、RAG、Function Calling、Agent、Embedding、MCP 协议这些概念得有了解",
+          "gap": false
+        },
+        {
+          "q": "Function Calling 和 Agent 的区别是什么？",
+          "ref": "另外对 Prompt、RAG、Function Calling、Agent、Embedding、MCP 协议这些概念得有了解",
+          "gap": false
+        },
+        {
+          "q": "RAG 的完整链路讲一下，Embedding 怎么用？",
+          "ref": "也会参与到 RAG 链路里头",
+          "gap": true
+        },
+        {
+          "q": "除 Python 外，你 TypeScript 或 Go 能到什么水平？",
+          "ref": "Go、Java、TypeScript 至少得会一门",
+          "gap": true
+        },
+        {
+          "q": "给你模糊需求时，你一般怎么拆解成方案？举例说明。",
+          "ref": "能不能自己拆成可执行的工程方案",
+          "gap": false
+        }
+      ]
+    },
+    {
+      "id": "S2",
+      "ms": 5811,
+      "total": 8,
+      "withRef": 8,
+      "traceable": 8,
+      "traceRate": 1,
+      "coverageRate": 0.45454545454545453,
+      "distinctReqs": 5,
+      "jdReqCount": 11,
+      "gaps": 2,
+      "judged": null,
+      "detail": [
+        {
+          "q": "面试教练项目里SSE流式追问怎么实现的？",
+          "ref": "后端那些基本功要有：常见后端开发、数据库、接口怎么设计",
+          "gap": false
+        },
+        {
+          "q": "简历解析和四维评分的Prompt是怎么设计的？",
+          "ref": "对 Prompt、RAG、Function Calling、Agent、Embedding、MCP 协议这些概念得有了解",
+          "gap": false
+        },
+        {
+          "q": "JWT鉴权和sql.js落库具体怎么做的？",
+          "ref": "后端那些基本功要有：常见后端开发、数据库、接口怎么设计",
+          "gap": false
+        },
+        {
+          "q": "请解释一下RAG的基本流程？",
+          "ref": "对 Prompt、RAG、Function Calling、Agent、Embedding、MCP 协议这些概念得有了解",
+          "gap": true
+        },
+        {
+          "q": "什么是Function Calling？举个应用场景？",
+          "ref": "对 Prompt、RAG、Function Calling、Agent、Embedding、MCP 协议这些概念得有了解",
+          "gap": true
+        },
+        {
+          "q": "除了Python和JS，还会Go或Java吗？",
+          "ref": "Go、Java、TypeScript 至少得会一门",
+          "gap": false
+        },
+        {
+          "q": "Docker容器化部署具体怎么做的？",
+          "ref": "系统怎么部署上线，学校里做过项目就够",
+          "gap": false
+        },
+        {
+          "q": "给你一个模糊的agent需求，怎么拆方案？",
+          "ref": "给你一个模糊的业务需求，能不能自己拆成可执行的工程方案",
+          "gap": false
+        }
+      ]
+    }
+  ],
+  "traceRate": 0.9834710743801653,
+  "gapPerCase": 2,
+  "fixtures": "fixtures-dirty.json"
+}
