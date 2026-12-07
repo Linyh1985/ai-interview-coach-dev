@@ -11,8 +11,11 @@ export const API_BASE = (import.meta.env.VITE_API_BASE_URL || '/api').replace(/\
 // ============ 服务唤醒（免费容器闲置会休眠） ============
 // 休眠时网关返回 502/503/504，浏览器常常只能看到 "Network Error"。
 // 这里统一识别成「服务正在唤醒」，主动打唤醒接口并重试，避免把技术错误甩给用户。
-const WAKE_RETRY_MAX = 2
-const WAKE_RETRY_DELAY = 6000
+// 冷启动实测约 35 秒，重试窗口必须盖住它，否则第一个访问的人必失败一次。
+// 6 次 × 8 秒 = 48 秒，留出余量。
+const WAKE_RETRY_MAX = 6
+const WAKE_RETRY_DELAY = 8000
+const WAKE_WINDOW = Math.round((WAKE_RETRY_MAX * WAKE_RETRY_DELAY) / 1000)
 const WAKE_URL = import.meta.env.VITE_WAKE_URL || ''
 
 function isWakeError(error) {
@@ -26,7 +29,8 @@ function isWakeError(error) {
 let lastWakeAt = 0
 function notifyWaking() {
   const now = Date.now()
-  if (now - lastWakeAt < 15000) return // 同一波请求只提示一次
+  // 每一轮重试都刷新提示，让用户看到系统还在推进而不是卡死
+  if (now - lastWakeAt < WAKE_RETRY_DELAY - 2000) return
   lastWakeAt = now
   // 唤醒接口本身可能因 CORS 报错，但请求已经送达，服务端会开始拉起容器
   if (WAKE_URL) {
@@ -36,7 +40,10 @@ function notifyWaking() {
       // 忽略：唤醒失败不影响后续重试
     }
   }
-  showToast({ message: '服务正在唤醒，请稍候…', duration: 3000 })
+  showToast({
+    message: `AI 教练正在唤醒，首次打开约需 ${WAKE_WINDOW} 秒，请稍候…`,
+    duration: WAKE_RETRY_DELAY + 1000,
+  })
 }
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
