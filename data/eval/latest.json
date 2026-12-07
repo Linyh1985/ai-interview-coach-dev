@@ -1,0 +1,4013 @@
+{
+  "agg": {
+    "finishedAt": "2026-12-06T07:32:50.215Z",
+    "cases": 21,
+    "finished": 21,
+    "unfinished": 0,
+    "errors": 0,
+    "startMs": {
+      "avg": 11857,
+      "p50": 12092,
+      "p90": 14490,
+      "max": 28303
+    },
+    "reportMs": {
+      "avg": 8261,
+      "p50": 8104
+    },
+    "reviewsMs": {
+      "avg": 14738
+    },
+    "genSource": {
+      "llm": 21
+    },
+    "gap": {
+      "avg": 1,
+      "exact2": 5,
+      "withJd": 16
+    },
+    "jdRef": {
+      "total": 48,
+      "ok": 48,
+      "questions": 128
+    },
+    "evidence": {
+      "total": 67,
+      "ok": 66,
+      "bad": 1
+    },
+    "followUp": {
+      "rounds": 83,
+      "perSession": 4,
+      "llmRate": 1,
+      "askedRate": 1,
+      "overlapAvg": 0.499641422834194
+    },
+    "followUpMs": {
+      "avg": 1950,
+      "p90": 2692
+    },
+    "nextMs": {
+      "avg": 11
+    },
+    "stability": {
+      "sameQuestions": 0,
+      "jaccard": 0
+    }
+  },
+  "results": [
+    {
+      "id": "A1",
+      "tags": [
+        "有JD",
+        "技术",
+        "强简历",
+        "真实"
+      ],
+      "startMs": 14490,
+      "genSource": "llm",
+      "total": 8,
+      "jdParsed": true,
+      "jdRole": "AI应用开发工程师",
+      "must": 6,
+      "nice": 0,
+      "gapCount": 0,
+      "jdRefTotal": 3,
+      "jdRefOk": 3,
+      "rounds": [
+        {
+          "i": 0,
+          "ms": 9,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 21,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 1,
+          "ms": 5,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 33,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 2,
+          "ms": 15,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 38,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 3,
+          "ms": 16,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 24,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 4,
+          "ms": 15,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 38,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 5,
+          "ms": 5,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 27,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 6,
+          "ms": 11,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 44,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 7,
+          "ms": 15,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 35,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 7,
+          "ms": 15,
+          "finished": true,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 25,
+          "asked": false,
+          "overlap": null
+        }
+      ],
+      "reportMs": 10401,
+      "reviewsMs": 24328,
+      "verdict": "匹配度较高",
+      "matchSummary": {
+        "total": 6,
+        "met": 5,
+        "partial": 1,
+        "missing": 0
+      },
+      "items": 6,
+      "evidenceOk": 5,
+      "evidenceBad": 1,
+      "questions": [
+        "为什么想做 AI 应用开发而不是算法方向？",
+        "毕业设计里为什么选 Node.js 而不是 Python 做后端？",
+        "简历只写了 JavaScript，没接触过 TypeScript，了解过吗？",
+        "SSE 流式追问相比轮询，实现时要注意哪些问题？",
+        "简历解析和按 JD 出题的 Prompt 是怎么设计的，如何保证输出结构化？",
+        "四维评分的维度和权重怎么定的，模型打分稳定性如何验证？",
+        "RAG、Function Calling、Agent 这些概念你了解多少，项目里用过吗？",
+        "sql.js 落库是什么方案，换成生产环境 MySQL 你会怎么迁移？"
+      ],
+      "error": null,
+      "gapList": [],
+      "jdRefList": [
+        {
+          "ref": "熟悉至少一门编程语言，如 Python、Go、Java、TypeScript",
+          "ok": true
+        },
+        {
+          "ref": "了解 Prompt、RAG、Function Calling、Agent、Emb",
+          "ok": true
+        },
+        {
+          "ref": "了解 Prompt、RAG、Function Calling、Agent、Emb",
+          "ok": true
+        }
+      ],
+      "finished": true,
+      "reviews": 8,
+      "totalMs": 49413
+    },
+    {
+      "id": "A2",
+      "tags": [
+        "有JD",
+        "技术",
+        "中简历",
+        "真实"
+      ],
+      "startMs": 28303,
+      "genSource": "llm",
+      "total": 8,
+      "jdParsed": true,
+      "jdRole": "AI应用开发工程师（校园招聘）",
+      "must": 6,
+      "nice": 1,
+      "gapCount": 2,
+      "jdRefTotal": 5,
+      "jdRefOk": 5,
+      "rounds": [
+        {
+          "i": 0,
+          "ms": 3,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 29,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 1,
+          "ms": 7,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 36,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 2,
+          "ms": 17,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 30,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 3,
+          "ms": 17,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 27,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 4,
+          "ms": 17,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 34,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 5,
+          "ms": 5,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 25,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 6,
+          "ms": 5,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 51,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 7,
+          "ms": 20,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 27,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 7,
+          "ms": 15,
+          "finished": true,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 25,
+          "asked": false,
+          "overlap": null
+        }
+      ],
+      "reportMs": 9559,
+      "reviewsMs": 17778,
+      "verdict": "匹配度较高",
+      "matchSummary": {
+        "total": 6,
+        "met": 3,
+        "partial": 3,
+        "missing": 0
+      },
+      "items": 7,
+      "evidenceOk": 7,
+      "evidenceBad": 0,
+      "questions": [
+        "AI 面试教练项目里，为什么评分选规则而不是让大模型打分？",
+        "前端用 Vue3 时，哪些地方用到了组合式 API？为什么选 Vue3？",
+        "电梯维保实习和 AI 应用开发关联不大，这段经历带给你什么？",
+        "后端接口怎么设计面试题生成 API？流式返回怎么实现？",
+        "项目里大模型的 Prompt 是怎么写的？如何防止生成跑偏的面试题？",
+        "你的项目部署过线上环境吗？如果让你上线，会怎么做？",
+        "RAG、Embedding、Function Calling 这些概念你有接触或了解过吗？打算怎么补？",
+        "项目里用过 SQL 吗？用户数据和面试记录是怎么存的？"
+      ],
+      "error": null,
+      "gapList": [
+        "后端接口怎么设计面试题生成 API？流式返回怎么实现？",
+        "你的项目部署过线上环境吗？如果让你上线，会怎么做？"
+      ],
+      "jdRefList": [
+        {
+          "ref": "具备扎实的软件工程基础，理解常见后端开发、数据库、接口设计和系统部署",
+          "ok": true
+        },
+        {
+          "ref": "了解 Prompt、RAG、Function Calling、Agent、Emb",
+          "ok": true
+        },
+        {
+          "ref": "具备扎实的软件工程基础，理解常见后端开发、数据库、接口设计和系统部署",
+          "ok": true
+        },
+        {
+          "ref": "了解 Prompt、RAG、Function Calling、Agent、Emb",
+          "ok": true
+        },
+        {
+          "ref": "具备扎实的软件工程基础，理解常见后端开发、数据库、接口设计和系统部署",
+          "ok": true
+        }
+      ],
+      "finished": true,
+      "reviews": 8,
+      "totalMs": 55816
+    },
+    {
+      "id": "A3",
+      "tags": [
+        "有JD",
+        "技术",
+        "弱简历",
+        "真实"
+      ],
+      "startMs": 12092,
+      "genSource": "llm",
+      "total": 8,
+      "jdParsed": true,
+      "jdRole": "AI应用开发工程师",
+      "must": 6,
+      "nice": 0,
+      "gapCount": 2,
+      "jdRefTotal": 4,
+      "jdRefOk": 4,
+      "rounds": [
+        {
+          "i": 0,
+          "ms": 7,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 22,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 0,
+          "ms": 1742,
+          "finished": false,
+          "followUp": true,
+          "llm": true,
+          "replyLen": 51,
+          "asked": true,
+          "overlap": 1
+        },
+        {
+          "i": 1,
+          "ms": 17,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 27,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 1,
+          "ms": 2027,
+          "finished": false,
+          "followUp": true,
+          "llm": true,
+          "replyLen": 52,
+          "asked": true,
+          "overlap": 1
+        },
+        {
+          "i": 2,
+          "ms": 16,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 26,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 2,
+          "ms": 1651,
+          "finished": false,
+          "followUp": true,
+          "llm": true,
+          "replyLen": 52,
+          "asked": true,
+          "overlap": 1
+        },
+        {
+          "i": 3,
+          "ms": 13,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 26,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 3,
+          "ms": 1220,
+          "finished": false,
+          "followUp": true,
+          "llm": true,
+          "replyLen": 32,
+          "asked": true,
+          "overlap": 0.3333333333333333
+        },
+        {
+          "i": 4,
+          "ms": 8,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 31,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 4,
+          "ms": 1724,
+          "finished": false,
+          "followUp": true,
+          "llm": true,
+          "replyLen": 47,
+          "asked": true,
+          "overlap": 1
+        },
+        {
+          "i": 5,
+          "ms": 11,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 28,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 5,
+          "ms": 1172,
+          "finished": false,
+          "followUp": true,
+          "llm": true,
+          "replyLen": 41,
+          "asked": true,
+          "overlap": 1
+        },
+        {
+          "i": 6,
+          "ms": 4,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 26,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 6,
+          "ms": 1432,
+          "finished": false,
+          "followUp": true,
+          "llm": true,
+          "replyLen": 32,
+          "asked": true,
+          "overlap": 1
+        },
+        {
+          "i": 7,
+          "ms": 17,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 41,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 7,
+          "ms": 2461,
+          "finished": false,
+          "followUp": true,
+          "llm": true,
+          "replyLen": 37,
+          "asked": true,
+          "overlap": 0.3333333333333333
+        },
+        {
+          "i": 7,
+          "ms": 15,
+          "finished": true,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 25,
+          "asked": false,
+          "overlap": null
+        }
+      ],
+      "reportMs": 6986,
+      "reviewsMs": 10923,
+      "verdict": "存在明显缺口",
+      "matchSummary": {
+        "total": 6,
+        "met": 2,
+        "partial": 0,
+        "missing": 4
+      },
+      "items": 6,
+      "evidenceOk": 2,
+      "evidenceBad": 0,
+      "questions": [
+        "你为什么从食品销售实习转向应聘AI应用开发？",
+        "销售实习中，门店陈列的业务目标是什么，你怎么衡量效果？",
+        "体育委员经历里，你如何向班级传达并推动一项具体安排？",
+        "机器学习导论课里你做过什么作业或实验？用了什么方法？",
+        "如果让你设计一个门店陈列合规检查的AI方案，你会怎么拆解需求？",
+        "陈列合规方案里，识别结果如何存储和提供接口给门店端查询？",
+        "识别模型部署到多家门店，你会怎么考虑部署和更新方式？",
+        "你了解Prompt和Function Calling吗？说说它们分别解决什么问题？"
+      ],
+      "error": null,
+      "gapList": [
+        "如果让你设计一个门店陈列合规检查的AI方案，你会怎么拆解需求？",
+        "你了解Prompt和Function Calling吗？说说它们分别解决什么问题？"
+      ],
+      "jdRefList": [
+        {
+          "ref": "具备较强的问题拆解能力，能把业务需求转化为工程方案",
+          "ok": true
+        },
+        {
+          "ref": "具备扎实的软件工程基础，理解常见后端开发、数据库、接口设计和系统部署",
+          "ok": true
+        },
+        {
+          "ref": "具备扎实的软件工程基础，理解常见后端开发、数据库、接口设计和系统部署",
+          "ok": true
+        },
+        {
+          "ref": "了解 Prompt、RAG、Function Calling、Agent、Emb",
+          "ok": true
+        }
+      ],
+      "finished": true,
+      "reviews": 8,
+      "totalMs": 43601
+    },
+    {
+      "id": "A4",
+      "tags": [
+        "有JD",
+        "HR",
+        "强简历",
+        "训练"
+      ],
+      "startMs": 13023,
+      "genSource": "llm",
+      "total": 8,
+      "jdParsed": true,
+      "jdRole": "AI应用开发工程师",
+      "must": 5,
+      "nice": 1,
+      "gapCount": 0,
+      "jdRefTotal": 3,
+      "jdRefOk": 3,
+      "rounds": [
+        {
+          "i": 0,
+          "ms": 3,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 21,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 1,
+          "ms": 9,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 21,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 2,
+          "ms": 15,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 23,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 3,
+          "ms": 16,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 23,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 3,
+          "ms": 1631,
+          "finished": false,
+          "followUp": true,
+          "llm": true,
+          "replyLen": 33,
+          "asked": true,
+          "overlap": 0.25
+        },
+        {
+          "i": 4,
+          "ms": 21,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 31,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 5,
+          "ms": 14,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 29,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 6,
+          "ms": 17,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 26,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 7,
+          "ms": 14,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 28,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 7,
+          "ms": 17,
+          "finished": true,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 25,
+          "asked": false,
+          "overlap": null
+        }
+      ],
+      "reportMs": 8994,
+      "reviewsMs": 11939,
+      "verdict": "匹配度较高",
+      "matchSummary": {
+        "total": 5,
+        "met": 3,
+        "partial": 2,
+        "missing": 0
+      },
+      "items": 6,
+      "evidenceOk": 6,
+      "evidenceBad": 0,
+      "questions": [
+        "你为什么想投AI应用开发岗，而不是算法岗？",
+        "两段实习都不是开发岗，给你带来了什么启发？",
+        "专业排名74/179，你怎么看自己的学习节奏？",
+        "SSE流式追问是怎么实现的，遇到断连怎么处理？",
+        "简历解析和按JD出题的Prompt是怎么设计的，效果如何评估？",
+        "为什么用sql.js而不是MySQL，落库结构怎么设计的？",
+        "Docker容器化部署具体做了什么，镜像怎么构建的？",
+        "CNN项目98.6%准确率，网络结构和数据增强怎么做的？"
+      ],
+      "error": null,
+      "gapList": [],
+      "jdRefList": [
+        {
+          "ref": "了解 Prompt、RAG、Function Calling、Agent、Emb",
+          "ok": true
+        },
+        {
+          "ref": "具备扎实的软件工程基础，理解常见后端开发、数据库、接口设计和系统部署",
+          "ok": true
+        },
+        {
+          "ref": "具备扎实的软件工程基础，理解常见后端开发、数据库、接口设计和系统部署",
+          "ok": true
+        }
+      ],
+      "finished": true,
+      "reviews": 8,
+      "totalMs": 35791
+    },
+    {
+      "id": "A5",
+      "tags": [
+        "有JD",
+        "技术",
+        "强简历",
+        "真实",
+        "短作答"
+      ],
+      "startMs": 10746,
+      "genSource": "llm",
+      "total": 8,
+      "jdParsed": true,
+      "jdRole": "AI应用开发工程师",
+      "must": 6,
+      "nice": 2,
+      "gapCount": 0,
+      "jdRefTotal": 2,
+      "jdRefOk": 2,
+      "rounds": [
+        {
+          "i": 0,
+          "ms": 5,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 26,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 0,
+          "ms": 2076,
+          "finished": false,
+          "followUp": true,
+          "llm": true,
+          "replyLen": 75,
+          "asked": true,
+          "overlap": 1
+        },
+        {
+          "i": 1,
+          "ms": 13,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 21,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 1,
+          "ms": 1970,
+          "finished": false,
+          "followUp": true,
+          "llm": true,
+          "replyLen": 43,
+          "asked": true,
+          "overlap": 1
+        },
+        {
+          "i": 2,
+          "ms": 5,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 21,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 2,
+          "ms": 1870,
+          "finished": false,
+          "followUp": true,
+          "llm": true,
+          "replyLen": 56,
+          "asked": true,
+          "overlap": 1
+        },
+        {
+          "i": 3,
+          "ms": 15,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 24,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 3,
+          "ms": 2342,
+          "finished": false,
+          "followUp": true,
+          "llm": true,
+          "replyLen": 51,
+          "asked": true,
+          "overlap": 1
+        },
+        {
+          "i": 4,
+          "ms": 7,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 33,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 4,
+          "ms": 2111,
+          "finished": false,
+          "followUp": true,
+          "llm": true,
+          "replyLen": 72,
+          "asked": true,
+          "overlap": 0.42857142857142855
+        },
+        {
+          "i": 5,
+          "ms": 15,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 26,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 5,
+          "ms": 1607,
+          "finished": false,
+          "followUp": true,
+          "llm": true,
+          "replyLen": 49,
+          "asked": true,
+          "overlap": 0
+        },
+        {
+          "i": 6,
+          "ms": 3,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 27,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 6,
+          "ms": 2215,
+          "finished": false,
+          "followUp": true,
+          "llm": true,
+          "replyLen": 48,
+          "asked": true,
+          "overlap": 1
+        },
+        {
+          "i": 7,
+          "ms": 19,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 33,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 7,
+          "ms": 1767,
+          "finished": false,
+          "followUp": true,
+          "llm": true,
+          "replyLen": 64,
+          "asked": true,
+          "overlap": 0.3333333333333333
+        },
+        {
+          "i": 7,
+          "ms": 12,
+          "finished": true,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 25,
+          "asked": false,
+          "overlap": null
+        }
+      ],
+      "reportMs": 10300,
+      "reviewsMs": 13066,
+      "verdict": "匹配度较高",
+      "matchSummary": {
+        "total": 6,
+        "met": 5,
+        "partial": 1,
+        "missing": 0
+      },
+      "items": 8,
+      "evidenceOk": 8,
+      "evidenceBad": 0,
+      "questions": [
+        "AI模拟面试教练毕设里，哪个模块你踩坑最多，为什么？",
+        "两段实习经历对你做AI应用开发有什么帮助？",
+        "为什么想应聘AI应用开发岗，而不是算法岗？",
+        "SSE流式追问是怎么实现的，断线或超时怎么处理？",
+        "简历解析和按JD出题的Prompt是怎么设计的，如何保证输出稳定？",
+        "四维评分的四个维度怎么定的，分数是模型打还是规则算？",
+        "sql.js相比MySQL有什么取舍，为什么选它落库？",
+        "Docker容器化部署的镜像怎么构建的，前后端是一个容器还是分开？"
+      ],
+      "error": null,
+      "gapList": [],
+      "jdRefList": [
+        {
+          "ref": "了解 Prompt、RAG、Function Calling、Agent、Emb",
+          "ok": true
+        },
+        {
+          "ref": "具备扎实的软件工程基础，理解常见后端开发、数据库、接口设计和系统部署",
+          "ok": true
+        }
+      ],
+      "finished": true,
+      "reviews": 8,
+      "totalMs": 50228
+    },
+    {
+      "id": "A6",
+      "tags": [
+        "有JD",
+        "技术",
+        "强简历",
+        "真实",
+        "不知道"
+      ],
+      "startMs": 12522,
+      "genSource": "llm",
+      "total": 8,
+      "jdParsed": true,
+      "jdRole": "AI应用开发工程师",
+      "must": 5,
+      "nice": 2,
+      "gapCount": 0,
+      "jdRefTotal": 2,
+      "jdRefOk": 2,
+      "rounds": [
+        {
+          "i": 0,
+          "ms": 4,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 23,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 0,
+          "ms": 3071,
+          "finished": false,
+          "followUp": true,
+          "llm": true,
+          "replyLen": 81,
+          "asked": true,
+          "overlap": 0.4
+        },
+        {
+          "i": 1,
+          "ms": 5,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 17,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 1,
+          "ms": 2678,
+          "finished": false,
+          "followUp": true,
+          "llm": true,
+          "replyLen": 57,
+          "asked": true,
+          "overlap": 0
+        },
+        {
+          "i": 2,
+          "ms": 18,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 24,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 2,
+          "ms": 3599,
+          "finished": false,
+          "followUp": true,
+          "llm": true,
+          "replyLen": 77,
+          "asked": true,
+          "overlap": 0
+        },
+        {
+          "i": 3,
+          "ms": 3,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 24,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 3,
+          "ms": 2055,
+          "finished": false,
+          "followUp": true,
+          "llm": true,
+          "replyLen": 51,
+          "asked": true,
+          "overlap": 0
+        },
+        {
+          "i": 4,
+          "ms": 14,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 28,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 4,
+          "ms": 1672,
+          "finished": false,
+          "followUp": true,
+          "llm": true,
+          "replyLen": 66,
+          "asked": true,
+          "overlap": 0
+        },
+        {
+          "i": 5,
+          "ms": 3,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 24,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 5,
+          "ms": 3418,
+          "finished": false,
+          "followUp": true,
+          "llm": true,
+          "replyLen": 46,
+          "asked": true,
+          "overlap": 0
+        },
+        {
+          "i": 6,
+          "ms": 3,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 29,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 6,
+          "ms": 1716,
+          "finished": false,
+          "followUp": true,
+          "llm": true,
+          "replyLen": 42,
+          "asked": true,
+          "overlap": 0
+        },
+        {
+          "i": 7,
+          "ms": 2,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 25,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 7,
+          "ms": 3391,
+          "finished": false,
+          "followUp": true,
+          "llm": true,
+          "replyLen": 88,
+          "asked": true,
+          "overlap": 0
+        },
+        {
+          "i": 7,
+          "ms": 3,
+          "finished": true,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 25,
+          "asked": false,
+          "overlap": null
+        }
+      ],
+      "reportMs": 13317,
+      "reviewsMs": 9973,
+      "verdict": "匹配度较高",
+      "matchSummary": {
+        "total": 5,
+        "met": 4,
+        "partial": 1,
+        "missing": 0
+      },
+      "items": 7,
+      "evidenceOk": 5,
+      "evidenceBad": 0,
+      "questions": [
+        "为什么投AI应用开发岗？实习经历对你有何影响？",
+        "毕业设计里你独立负责哪些技术决策？",
+        "GPA排名中等，你如何弥补课内与岗位要求的差距？",
+        "SSE流式追问如何实现断线重连和消息完整性保障？",
+        "按JD出题的Prompt怎么设计？如何保证出题质量稳定？",
+        "四维评分标准是什么？大模型打分的一致性如何验证？",
+        "手写数字识别98.6%准确率，用了什么网络结构和数据增强？",
+        "简历解析用了什么方案？遇到格式复杂的简历怎么处理？"
+      ],
+      "error": null,
+      "gapList": [],
+      "jdRefList": [
+        {
+          "ref": "具备扎实的软件工程基础，理解常见后端开发、数据库、接口设计和系统部署",
+          "ok": true
+        },
+        {
+          "ref": "了解 Prompt、RAG、Function Calling、Agent、Emb",
+          "ok": true
+        }
+      ],
+      "finished": true,
+      "reviews": 8,
+      "totalMs": 57531
+    },
+    {
+      "id": "B1",
+      "tags": [
+        "有JD",
+        "测试岗",
+        "强简历",
+        "真实"
+      ],
+      "startMs": 9698,
+      "genSource": "llm",
+      "total": 8,
+      "jdParsed": true,
+      "jdRole": "软件测试工程师",
+      "must": 4,
+      "nice": 0,
+      "gapCount": 0,
+      "jdRefTotal": 3,
+      "jdRefOk": 3,
+      "rounds": [
+        {
+          "i": 0,
+          "ms": 5,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 20,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 0,
+          "ms": 2525,
+          "finished": false,
+          "followUp": true,
+          "llm": true,
+          "replyLen": 52,
+          "asked": true,
+          "overlap": 0.375
+        },
+        {
+          "i": 1,
+          "ms": 13,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 29,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 2,
+          "ms": 15,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 32,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 2,
+          "ms": 2272,
+          "finished": false,
+          "followUp": true,
+          "llm": true,
+          "replyLen": 49,
+          "asked": true,
+          "overlap": 0.3
+        },
+        {
+          "i": 3,
+          "ms": 8,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 25,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 3,
+          "ms": 1475,
+          "finished": false,
+          "followUp": true,
+          "llm": true,
+          "replyLen": 47,
+          "asked": true,
+          "overlap": 0.1875
+        },
+        {
+          "i": 4,
+          "ms": 19,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 34,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 5,
+          "ms": 16,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 27,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 5,
+          "ms": 1383,
+          "finished": false,
+          "followUp": true,
+          "llm": true,
+          "replyLen": 40,
+          "asked": true,
+          "overlap": 0.23333333333333334
+        },
+        {
+          "i": 6,
+          "ms": 3,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 30,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 6,
+          "ms": 1609,
+          "finished": false,
+          "followUp": true,
+          "llm": true,
+          "replyLen": 48,
+          "asked": true,
+          "overlap": 0.09375
+        },
+        {
+          "i": 7,
+          "ms": 10,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 26,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 7,
+          "ms": 15,
+          "finished": true,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 25,
+          "asked": false,
+          "overlap": null
+        }
+      ],
+      "reportMs": 9069,
+      "reviewsMs": 17474,
+      "verdict": "存在明显缺口",
+      "matchSummary": {
+        "total": 4,
+        "met": 1,
+        "partial": 1,
+        "missing": 2
+      },
+      "items": 4,
+      "evidenceOk": 2,
+      "evidenceBad": 0,
+      "questions": [
+        "两段实习都不是技术岗，为何想转软件测试？",
+        "AI 模拟面试教练里，你实际用过 Docker 做了什么？",
+        "简历提到 Node、Vue、Python，你更想用哪个做自动化？",
+        "你没系统学过测试理论，说说对等价类、边界值的理解？",
+        "简历没有 Postman/JMeter 经历，你打算怎么补接口测试？",
+        "JWT 鉴权你怎么测失效场景，比如 token 过期？",
+        "sql.js 落库 vs MySQL，你做选型时权衡了什么？",
+        "SSE 流式追问断线了怎么发现和验证？说说测试思路。"
+      ],
+      "error": null,
+      "gapList": [],
+      "jdRefList": [
+        {
+          "ref": "熟悉软件测试理论，能独立设计测试用例",
+          "ok": true
+        },
+        {
+          "ref": "会使用 Postman 或 JMeter 做接口测试",
+          "ok": true
+        },
+        {
+          "ref": "熟悉软件测试理论，能独立设计测试用例",
+          "ok": true
+        }
+      ],
+      "finished": true,
+      "reviews": 8,
+      "totalMs": 45673
+    },
+    {
+      "id": "B2",
+      "tags": [
+        "有JD",
+        "测试岗",
+        "弱简历",
+        "真实"
+      ],
+      "startMs": 17210,
+      "genSource": "llm",
+      "total": 8,
+      "jdParsed": true,
+      "jdRole": "软件测试工程师（校招）",
+      "must": 4,
+      "nice": 0,
+      "gapCount": 2,
+      "jdRefTotal": 5,
+      "jdRefOk": 5,
+      "rounds": [
+        {
+          "i": 0,
+          "ms": 4,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 17,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 0,
+          "ms": 1953,
+          "finished": false,
+          "followUp": true,
+          "llm": true,
+          "replyLen": 48,
+          "asked": true,
+          "overlap": 0.8
+        },
+        {
+          "i": 1,
+          "ms": 10,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 24,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 1,
+          "ms": 1896,
+          "finished": false,
+          "followUp": true,
+          "llm": true,
+          "replyLen": 37,
+          "asked": true,
+          "overlap": 0.25
+        },
+        {
+          "i": 2,
+          "ms": 6,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 18,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 2,
+          "ms": 1826,
+          "finished": false,
+          "followUp": true,
+          "llm": true,
+          "replyLen": 55,
+          "asked": true,
+          "overlap": 1
+        },
+        {
+          "i": 3,
+          "ms": 3,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 26,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 3,
+          "ms": 1411,
+          "finished": false,
+          "followUp": true,
+          "llm": true,
+          "replyLen": 33,
+          "asked": true,
+          "overlap": 0.75
+        },
+        {
+          "i": 4,
+          "ms": 9,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 33,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 4,
+          "ms": 982,
+          "finished": false,
+          "followUp": true,
+          "llm": true,
+          "replyLen": 18,
+          "asked": true,
+          "overlap": 0.2
+        },
+        {
+          "i": 5,
+          "ms": 3,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 28,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 5,
+          "ms": 1386,
+          "finished": false,
+          "followUp": true,
+          "llm": true,
+          "replyLen": 46,
+          "asked": true,
+          "overlap": 1
+        },
+        {
+          "i": 6,
+          "ms": 15,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 23,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 6,
+          "ms": 1457,
+          "finished": false,
+          "followUp": true,
+          "llm": true,
+          "replyLen": 25,
+          "asked": true,
+          "overlap": 0
+        },
+        {
+          "i": 7,
+          "ms": 14,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 22,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 7,
+          "ms": 1862,
+          "finished": false,
+          "followUp": true,
+          "llm": true,
+          "replyLen": 47,
+          "asked": true,
+          "overlap": 0.5
+        },
+        {
+          "i": 7,
+          "ms": 2,
+          "finished": true,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 25,
+          "asked": false,
+          "overlap": null
+        }
+      ],
+      "reportMs": 7723,
+      "reviewsMs": 19608,
+      "verdict": "存在明显缺口",
+      "matchSummary": {
+        "total": 4,
+        "met": 1,
+        "partial": 0,
+        "missing": 3
+      },
+      "items": 4,
+      "evidenceOk": 1,
+      "evidenceBad": 0,
+      "questions": [
+        "人工智能专业为什么想转做软件测试？",
+        "食品销售实习里最难的沟通场景是什么，怎么解决的？",
+        "主修课程里哪门对你理解测试最有帮助？",
+        "软件测试理论你系统学过吗？测试用例设计方法了解哪些？",
+        "Postman 和 JMeter 有没有实际用过？打算怎么补这块？",
+        "用 Python 做过什么课程作业或脚本？写过什么功能？",
+        "门店陈列实习里，你用什么方法判断陈列效果好坏？",
+        "如果要写脚本统计门店销量数据，你会怎么设计？"
+      ],
+      "error": null,
+      "gapList": [
+        "软件测试理论你系统学过吗？测试用例设计方法了解哪些？",
+        "Postman 和 JMeter 有没有实际用过？打算怎么补这块？"
+      ],
+      "jdRefList": [
+        {
+          "ref": "熟悉软件测试理论，能独立设计测试用例",
+          "ok": true
+        },
+        {
+          "ref": "熟悉软件测试理论，能独立设计测试用例",
+          "ok": true
+        },
+        {
+          "ref": "会使用 Postman 或 JMeter 做接口测试",
+          "ok": true
+        },
+        {
+          "ref": "了解 Python，能写简单自动化脚本",
+          "ok": true
+        },
+        {
+          "ref": "了解 Python，能写简单自动化脚本",
+          "ok": true
+        }
+      ],
+      "finished": true,
+      "reviews": 8,
+      "totalMs": 57465
+    },
+    {
+      "id": "C1",
+      "tags": [
+        "有JD",
+        "零售",
+        "强简历",
+        "训练"
+      ],
+      "startMs": 14093,
+      "genSource": "llm",
+      "total": 8,
+      "jdParsed": true,
+      "jdRole": "新能源汽车零售管培生",
+      "must": 2,
+      "nice": 2,
+      "gapCount": 2,
+      "jdRefTotal": 3,
+      "jdRefOk": 3,
+      "rounds": [
+        {
+          "i": 0,
+          "ms": 3,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 23,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 1,
+          "ms": 12,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 25,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 2,
+          "ms": 15,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 20,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 3,
+          "ms": 16,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 25,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 3,
+          "ms": 1580,
+          "finished": false,
+          "followUp": true,
+          "llm": true,
+          "replyLen": 49,
+          "asked": true,
+          "overlap": 0.23529411764705882
+        },
+        {
+          "i": 4,
+          "ms": 3,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 24,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 5,
+          "ms": 8,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 27,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 6,
+          "ms": 16,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 19,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 7,
+          "ms": 3,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 29,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 7,
+          "ms": 2738,
+          "finished": false,
+          "followUp": true,
+          "llm": true,
+          "replyLen": 65,
+          "asked": true,
+          "overlap": 0.2647058823529412
+        },
+        {
+          "i": 7,
+          "ms": 12,
+          "finished": true,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 25,
+          "asked": false,
+          "overlap": null
+        }
+      ],
+      "reportMs": 9776,
+      "reviewsMs": 11250,
+      "verdict": "匹配度较高",
+      "matchSummary": {
+        "total": 2,
+        "met": 1,
+        "partial": 0,
+        "missing": 1
+      },
+      "items": 4,
+      "evidenceOk": 3,
+      "evidenceBad": 0,
+      "questions": [
+        "为什么从人工智能专业转向新能源汽车零售管培生？",
+        "通力电梯维保实习中印象最深的一次故障上报是怎样的？",
+        "在玖宏食品做销售时，你怎么维护区域客户？",
+        "零售门店需要排班和周末上班，你能接受吗？如何安排？",
+        "如果周末高峰客流和课程或毕设冲突，你会怎么处理？",
+        "AI面试教练里SSE流式追问是怎么实现的，断线怎么办？",
+        "四维评分的维度怎么设计的，评分准确吗？",
+        "Vue3前端遇到哪些坑，为什么选Vue3而不是React？"
+      ],
+      "error": null,
+      "gapList": [
+        "零售门店需要排班和周末上班，你能接受吗？如何安排？",
+        "如果周末高峰客流和课程或毕设冲突，你会怎么处理？"
+      ],
+      "jdRefList": [
+        {
+          "ref": "有销售或服务类实习经历优先",
+          "ok": true
+        },
+        {
+          "ref": "接受排班与周末上班",
+          "ok": true
+        },
+        {
+          "ref": "接受排班与周末上班",
+          "ok": true
+        }
+      ],
+      "finished": true,
+      "reviews": 8,
+      "totalMs": 39589
+    },
+    {
+      "id": "C2",
+      "tags": [
+        "有JD",
+        "零售",
+        "弱简历",
+        "真实"
+      ],
+      "startMs": 11454,
+      "genSource": "llm",
+      "total": 8,
+      "jdParsed": true,
+      "jdRole": "新能源汽车零售管培生",
+      "must": 2,
+      "nice": 4,
+      "gapCount": 1,
+      "jdRefTotal": 2,
+      "jdRefOk": 2,
+      "rounds": [
+        {
+          "i": 0,
+          "ms": 6,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 19,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 0,
+          "ms": 1315,
+          "finished": false,
+          "followUp": true,
+          "llm": true,
+          "replyLen": 34,
+          "asked": true,
+          "overlap": 0.6666666666666666
+        },
+        {
+          "i": 1,
+          "ms": 6,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 24,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 1,
+          "ms": 1625,
+          "finished": false,
+          "followUp": true,
+          "llm": true,
+          "replyLen": 39,
+          "asked": true,
+          "overlap": 1
+        },
+        {
+          "i": 2,
+          "ms": 18,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 23,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 2,
+          "ms": 1138,
+          "finished": false,
+          "followUp": true,
+          "llm": true,
+          "replyLen": 31,
+          "asked": true,
+          "overlap": 0
+        },
+        {
+          "i": 3,
+          "ms": 10,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 22,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 3,
+          "ms": 1134,
+          "finished": false,
+          "followUp": true,
+          "llm": true,
+          "replyLen": 19,
+          "asked": true,
+          "overlap": 0
+        },
+        {
+          "i": 4,
+          "ms": 3,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 25,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 4,
+          "ms": 937,
+          "finished": false,
+          "followUp": true,
+          "llm": true,
+          "replyLen": 14,
+          "asked": true,
+          "overlap": 0.25
+        },
+        {
+          "i": 5,
+          "ms": 20,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 24,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 5,
+          "ms": 1492,
+          "finished": false,
+          "followUp": true,
+          "llm": true,
+          "replyLen": 24,
+          "asked": true,
+          "overlap": 0
+        },
+        {
+          "i": 6,
+          "ms": 9,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 24,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 6,
+          "ms": 1667,
+          "finished": false,
+          "followUp": true,
+          "llm": true,
+          "replyLen": 37,
+          "asked": true,
+          "overlap": 1
+        },
+        {
+          "i": 7,
+          "ms": 8,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 25,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 7,
+          "ms": 1552,
+          "finished": false,
+          "followUp": true,
+          "llm": true,
+          "replyLen": 48,
+          "asked": true,
+          "overlap": 1
+        },
+        {
+          "i": 7,
+          "ms": 4,
+          "finished": true,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 25,
+          "asked": false,
+          "overlap": null
+        }
+      ],
+      "reportMs": 7705,
+      "reviewsMs": 12577,
+      "verdict": "匹配度较高",
+      "matchSummary": {
+        "total": 2,
+        "met": 1,
+        "partial": 0,
+        "missing": 1
+      },
+      "items": 6,
+      "evidenceOk": 4,
+      "evidenceBad": 0,
+      "questions": [
+        "为什么人工智能专业想转做新能源车零售？",
+        "管培生需周末和排班上班，你能接受吗？家里怎么看？",
+        "当体育委员这段经历里，你组织过最难的事是什么？",
+        "玖宏食品一个月里，你具体怎么调整门店陈列的？",
+        "陈列调整后有没有销量或客流的变化？你怎么判断有效？",
+        "机器学习导论里哪个模块你学得最好？举个应用场景。",
+        "如果让你给客户讲解车型卖点，你会怎么准备和开场？",
+        "门店高峰期多组客户同时到店，你如何应对？接触过吗？"
+      ],
+      "error": null,
+      "gapList": [
+        "管培生需周末和排班上班，你能接受吗？家里怎么看？"
+      ],
+      "jdRefList": [
+        {
+          "ref": "接受排班与周末上班",
+          "ok": true
+        },
+        {
+          "ref": "有销售或服务类实习经历优先",
+          "ok": true
+        }
+      ],
+      "finished": true,
+      "reviews": 8,
+      "totalMs": 42742
+    },
+    {
+      "id": "D1",
+      "tags": [
+        "有JD",
+        "数据",
+        "强简历",
+        "真实"
+      ],
+      "startMs": 14398,
+      "genSource": "llm",
+      "total": 8,
+      "jdParsed": true,
+      "jdRole": "数据分析师",
+      "must": 4,
+      "nice": 1,
+      "gapCount": 0,
+      "jdRefTotal": 3,
+      "jdRefOk": 3,
+      "rounds": [
+        {
+          "i": 0,
+          "ms": 4,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 26,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 1,
+          "ms": 14,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 35,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 1,
+          "ms": 2371,
+          "finished": false,
+          "followUp": true,
+          "llm": true,
+          "replyLen": 55,
+          "asked": true,
+          "overlap": 0.4
+        },
+        {
+          "i": 2,
+          "ms": 15,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 29,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 3,
+          "ms": 15,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 23,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 4,
+          "ms": 4,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 32,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 5,
+          "ms": 11,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 23,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 5,
+          "ms": 1995,
+          "finished": false,
+          "followUp": true,
+          "llm": true,
+          "replyLen": 50,
+          "asked": true,
+          "overlap": 0.43333333333333335
+        },
+        {
+          "i": 6,
+          "ms": 9,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 30,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 7,
+          "ms": 14,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 31,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 7,
+          "ms": 16,
+          "finished": true,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 25,
+          "asked": false,
+          "overlap": null
+        }
+      ],
+      "reportMs": 8104,
+      "reviewsMs": 11591,
+      "verdict": "存在明显缺口",
+      "matchSummary": {
+        "total": 4,
+        "met": 1,
+        "partial": 2,
+        "missing": 1
+      },
+      "items": 5,
+      "evidenceOk": 3,
+      "evidenceBad": 0,
+      "questions": [
+        "你的实习经历与数据分析无关，为什么想转做数据分析师？",
+        "专业排名 74/179，你觉得 AI 专业课程里哪门对数据分析最有用？",
+        "销售专员经历里，你维护客户时有没有做过什么数据记录或分析？",
+        "你写过 SQL 吗？窗口函数和多表关联会用吗？",
+        "你用 Python 做过 pandas 数据分析吗？打算怎么补？",
+        "简历解析怎么实现的？解析失败的简历你如何兜底？",
+        "四维评分的四个维度怎么定的？分数由大模型直接打还是规则算的？",
+        "sql.js 是跑在浏览器里的，你为什么选它而不是后端数据库？"
+      ],
+      "error": null,
+      "gapList": [],
+      "jdRefList": [
+        {
+          "ref": "熟练使用 SQL，能做多表关联与窗口函数",
+          "ok": true
+        },
+        {
+          "ref": "熟悉 Python 数据分析（pandas）或 Excel 高级功能",
+          "ok": true
+        },
+        {
+          "ref": "熟练使用 SQL，能做多表关联与窗口函数",
+          "ok": true
+        }
+      ],
+      "finished": true,
+      "reviews": 8,
+      "totalMs": 38625
+    },
+    {
+      "id": "D2",
+      "tags": [
+        "有JD",
+        "数据",
+        "中简历",
+        "真实"
+      ],
+      "startMs": 11136,
+      "genSource": "llm",
+      "total": 8,
+      "jdParsed": true,
+      "jdRole": "数据分析师",
+      "must": 4,
+      "nice": 1,
+      "gapCount": 0,
+      "jdRefTotal": 1,
+      "jdRefOk": 1,
+      "rounds": [
+        {
+          "i": 0,
+          "ms": 4,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 27,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 0,
+          "ms": 2134,
+          "finished": false,
+          "followUp": true,
+          "llm": true,
+          "replyLen": 67,
+          "asked": true,
+          "overlap": 1
+        },
+        {
+          "i": 1,
+          "ms": 4,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 25,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 1,
+          "ms": 1754,
+          "finished": false,
+          "followUp": true,
+          "llm": true,
+          "replyLen": 42,
+          "asked": true,
+          "overlap": 0.3333333333333333
+        },
+        {
+          "i": 2,
+          "ms": 15,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 20,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 2,
+          "ms": 2288,
+          "finished": false,
+          "followUp": true,
+          "llm": true,
+          "replyLen": 65,
+          "asked": true,
+          "overlap": 1
+        },
+        {
+          "i": 3,
+          "ms": 11,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 21,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 3,
+          "ms": 1456,
+          "finished": false,
+          "followUp": true,
+          "llm": true,
+          "replyLen": 42,
+          "asked": true,
+          "overlap": 1
+        },
+        {
+          "i": 4,
+          "ms": 20,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 25,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 4,
+          "ms": 1912,
+          "finished": false,
+          "followUp": true,
+          "llm": true,
+          "replyLen": 46,
+          "asked": true,
+          "overlap": 0.6666666666666666
+        },
+        {
+          "i": 5,
+          "ms": 4,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 24,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 5,
+          "ms": 3815,
+          "finished": false,
+          "followUp": true,
+          "llm": true,
+          "replyLen": 61,
+          "asked": true,
+          "overlap": 0
+        },
+        {
+          "i": 6,
+          "ms": 5,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 24,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 6,
+          "ms": 1831,
+          "finished": false,
+          "followUp": true,
+          "llm": true,
+          "replyLen": 45,
+          "asked": true,
+          "overlap": 1
+        },
+        {
+          "i": 7,
+          "ms": 4,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 34,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 7,
+          "ms": 1417,
+          "finished": false,
+          "followUp": true,
+          "llm": true,
+          "replyLen": 24,
+          "asked": true,
+          "overlap": 1
+        },
+        {
+          "i": 7,
+          "ms": 9,
+          "finished": true,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 25,
+          "asked": false,
+          "overlap": null
+        }
+      ],
+      "reportMs": 6179,
+      "reviewsMs": 14258,
+      "verdict": "存在明显缺口",
+      "matchSummary": {
+        "total": 4,
+        "met": 1,
+        "partial": 2,
+        "missing": 1
+      },
+      "items": 5,
+      "evidenceOk": 3,
+      "evidenceBad": 0,
+      "questions": [
+        "为什么用 Node.js 做后端而不是 Python？",
+        "电梯维保实习里你负责什么？对数据分析岗有什么帮助？",
+        "AI 专业背景，为什么想转做数据分析师？",
+        "评分用规则算，规则怎么设计的？有什么局限？",
+        "大模型追问怎么实现的？如何保证追问和上轮回答相关？",
+        "前端 Vue3 里，面试对话流式输出怎么渲染的？",
+        "项目里用户和对话数据怎么存的？表结构怎么设计的？",
+        "pandas 的 groupby 和 merge 用过吗？举例说明。"
+      ],
+      "error": null,
+      "gapList": [],
+      "jdRefList": [
+        {
+          "ref": "熟悉 Python 数据分析（pandas）或 Excel 高级功能",
+          "ok": true
+        }
+      ],
+      "finished": true,
+      "reviews": 8,
+      "totalMs": 48321
+    },
+    {
+      "id": "E1",
+      "tags": [
+        "超长JD",
+        "技术",
+        "强简历",
+        "真实"
+      ],
+      "startMs": 13275,
+      "genSource": "llm",
+      "total": 8,
+      "jdParsed": true,
+      "jdRole": "高级 AI 应用工程师",
+      "must": 6,
+      "nice": 4,
+      "gapCount": 0,
+      "jdRefTotal": 4,
+      "jdRefOk": 4,
+      "rounds": [
+        {
+          "i": 0,
+          "ms": 6,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 27,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 1,
+          "ms": 9,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 29,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 2,
+          "ms": 15,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 23,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 3,
+          "ms": 5,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 25,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 4,
+          "ms": 10,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 28,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 5,
+          "ms": 15,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 35,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 6,
+          "ms": 15,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 30,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 7,
+          "ms": 15,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 27,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 7,
+          "ms": 16,
+          "finished": true,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 25,
+          "asked": false,
+          "overlap": null
+        }
+      ],
+      "reportMs": 12314,
+      "reviewsMs": 15221,
+      "verdict": "存在明显缺口",
+      "matchSummary": {
+        "total": 6,
+        "met": 2,
+        "partial": 2,
+        "missing": 2
+      },
+      "items": 10,
+      "evidenceOk": 4,
+      "evidenceBad": 0,
+      "questions": [
+        "为什么想走 AI 应用工程师方向，而不是纯后端或算法？",
+        "毕业设计从简历解析到报告生成，哪些环节你明确不用大模型做？",
+        "两段实习与开发岗关联不大，这段经历带给你什么？",
+        "SSE 流式追问中前端怎么处理断线重连和消息顺序？",
+        "简历解析用模型抽取字段，结构化失败或字段缺失你怎么兜底？",
+        "为什么选 sql.js 而不是 MySQL/SQLite，有什么局限？",
+        "Docker 容器化时 sql.js 数据持久化怎么解决的？",
+        "简历里没看到向量检索经验，你了解向量库原理吗，怎么补？"
+      ],
+      "error": null,
+      "gapList": [],
+      "jdRefList": [
+        {
+          "ref": "有实际的大模型应用落地经验，理解 Prompt Engineering 的边界，",
+          "ok": true
+        },
+        {
+          "ref": "有实际的大模型应用落地经验，理解 Prompt Engineering 的边界，",
+          "ok": true
+        },
+        {
+          "ref": "熟悉常见后端基础设施：关系型数据库、缓存、消息队列、容器化部署与 CI/CD",
+          "ok": true
+        },
+        {
+          "ref": "熟悉向量检索原理，用过至少一种向量库（Milvus、pgvector、FAISS",
+          "ok": true
+        }
+      ],
+      "finished": true,
+      "reviews": 8,
+      "totalMs": 40982
+    },
+    {
+      "id": "E2",
+      "tags": [
+        "无效短JD",
+        "技术",
+        "强简历",
+        "真实"
+      ],
+      "startMs": 6582,
+      "genSource": "llm",
+      "total": 8,
+      "jdParsed": false,
+      "jdRole": "",
+      "must": 0,
+      "nice": 0,
+      "gapCount": 0,
+      "jdRefTotal": 0,
+      "jdRefOk": 0,
+      "rounds": [
+        {
+          "i": 0,
+          "ms": 8,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 27,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 1,
+          "ms": 16,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 21,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 2,
+          "ms": 16,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 25,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 3,
+          "ms": 16,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 21,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 4,
+          "ms": 16,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 25,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 5,
+          "ms": 5,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 25,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 6,
+          "ms": 10,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 18,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 7,
+          "ms": 16,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 27,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 7,
+          "ms": 15,
+          "finished": true,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 25,
+          "asked": false,
+          "overlap": null
+        }
+      ],
+      "reportMs": 6325,
+      "reviewsMs": 27623,
+      "verdict": "",
+      "matchSummary": null,
+      "items": 0,
+      "evidenceOk": 0,
+      "evidenceBad": 0,
+      "questions": [
+        "为什么选Node.js而非Python做面试教练后端？",
+        "毕设独立完成，你如何验证四维评分的合理性？",
+        "实习经历和AI开发岗位差距大，你的职业规划是什么？",
+        "SSE流式追问具体怎么实现？断线怎么处理？",
+        "为什么用sql.js？数据存在哪，容器重建会丢吗？",
+        "简历解析的Prompt怎么设计？格式错误如何兜底？",
+        "JWT放在哪里？过期与刷新怎么处理？",
+        "CNN手写识别98.6%，如果降到95%，你怎么排查？"
+      ],
+      "error": null,
+      "gapList": [],
+      "jdRefList": [],
+      "finished": true,
+      "reviews": 8,
+      "totalMs": 40715
+    },
+    {
+      "id": "E3",
+      "tags": [
+        "JD完全不符",
+        "会计",
+        "强简历",
+        "真实"
+      ],
+      "startMs": 11042,
+      "genSource": "llm",
+      "total": 8,
+      "jdParsed": true,
+      "jdRole": "会计（校招）",
+      "must": 3,
+      "nice": 2,
+      "gapCount": 2,
+      "jdRefTotal": 3,
+      "jdRefOk": 3,
+      "rounds": [
+        {
+          "i": 0,
+          "ms": 4,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 20,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 0,
+          "ms": 1398,
+          "finished": false,
+          "followUp": true,
+          "llm": true,
+          "replyLen": 37,
+          "asked": true,
+          "overlap": 0.6
+        },
+        {
+          "i": 1,
+          "ms": 17,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 23,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 1,
+          "ms": 2537,
+          "finished": false,
+          "followUp": true,
+          "llm": true,
+          "replyLen": 27,
+          "asked": true,
+          "overlap": 0
+        },
+        {
+          "i": 2,
+          "ms": 10,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 20,
+          "asked": false,
+          "overlap": null
+        },
+        {
+          "i": 2,
+          "ms": 2530,
+          "finished": false,
+          "followUp": true,
+          "llm": true,
+          "replyLen": 38,
+          "asked": true,
+          "overlap": 1
+        },
+        {
+          "i": 3,
+          "ms": 3,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 23,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 3,
+          "ms": 3161,
+          "finished": false,
+          "followUp": true,
+          "llm": true,
+          "replyLen": 46,
+          "asked": true,
+          "overlap": 0.6
+        },
+        {
+          "i": 4,
+          "ms": 4,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 19,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 4,
+          "ms": 947,
+          "finished": false,
+          "followUp": true,
+          "llm": true,
+          "replyLen": 14,
+          "asked": true,
+          "overlap": 1
+        },
+        {
+          "i": 5,
+          "ms": 7,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 21,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 5,
+          "ms": 1686,
+          "finished": false,
+          "followUp": true,
+          "llm": true,
+          "replyLen": 39,
+          "asked": true,
+          "overlap": 1
+        },
+        {
+          "i": 6,
+          "ms": 5,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 21,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 6,
+          "ms": 2692,
+          "finished": false,
+          "followUp": true,
+          "llm": true,
+          "replyLen": 36,
+          "asked": true,
+          "overlap": 0.4
+        },
+        {
+          "i": 7,
+          "ms": 13,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 27,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 7,
+          "ms": 2338,
+          "finished": false,
+          "followUp": true,
+          "llm": true,
+          "replyLen": 47,
+          "asked": true,
+          "overlap": 1
+        },
+        {
+          "i": 7,
+          "ms": 9,
+          "finished": true,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 25,
+          "asked": false,
+          "overlap": null
+        }
+      ],
+      "reportMs": 5585,
+      "reviewsMs": 13422,
+      "verdict": "暂不匹配",
+      "matchSummary": {
+        "total": 3,
+        "met": 0,
+        "partial": 0,
+        "missing": 3
+      },
+      "items": 5,
+      "evidenceOk": 0,
+      "evidenceBad": 0,
+      "questions": [
+        "你是人工智能专业，为什么想应聘会计岗位？",
+        "两次实习经历里，哪段对你理解这份工作最有帮助？",
+        "请举例说明你处理数字类工作时的细致程度。",
+        "你接触过金蝶或用友财务软件吗？打算怎么补这块？",
+        "你对企业会计准则和税法了解到什么程度？",
+        "简历解析模块如何把简历内容对应到JD考点？",
+        "SSE流式追问在弱网下如何保证会话不中断？",
+        "为什么选sql.js而不是MySQL？取舍考虑是什么？"
+      ],
+      "error": null,
+      "gapList": [
+        "你接触过金蝶或用友财务软件吗？打算怎么补这块？",
+        "你对企业会计准则和税法了解到什么程度？"
+      ],
+      "jdRefList": [
+        {
+          "ref": "工作细致，对数字敏感",
+          "ok": true
+        },
+        {
+          "ref": "熟练使用金蝶或用友财务软件",
+          "ok": true
+        },
+        {
+          "ref": "熟悉企业会计准则与税法",
+          "ok": true
+        }
+      ],
+      "finished": true,
+      "reviews": 8,
+      "totalMs": 47472
+    },
+    {
+      "id": "N1",
+      "tags": [
+        "无JD",
+        "技术",
+        "强简历",
+        "真实"
+      ],
+      "startMs": 6668,
+      "genSource": "llm",
+      "total": 8,
+      "jdParsed": false,
+      "jdRole": "",
+      "must": 0,
+      "nice": 0,
+      "gapCount": 0,
+      "jdRefTotal": 0,
+      "jdRefOk": 0,
+      "rounds": [
+        {
+          "i": 0,
+          "ms": 7,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 21,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 1,
+          "ms": 14,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 32,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 2,
+          "ms": 16,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 23,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 3,
+          "ms": 17,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 33,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 4,
+          "ms": 14,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 25,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 5,
+          "ms": 16,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 26,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 6,
+          "ms": 16,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 32,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 7,
+          "ms": 16,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 30,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 7,
+          "ms": 16,
+          "finished": true,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 25,
+          "asked": false,
+          "overlap": null
+        }
+      ],
+      "reportMs": 6237,
+      "reviewsMs": 14203,
+      "verdict": "",
+      "matchSummary": null,
+      "items": 0,
+      "evidenceOk": 0,
+      "evidenceBad": 0,
+      "questions": [
+        "为什么毕设选做AI面试教练而不是传统系统？",
+        "简历里Node.js、Python都用过，你更偏好哪个，为什么？",
+        "Docker和Git在你的项目里具体怎么用的？",
+        "SSE流式追问是怎么实现的，和WebSocket相比为何选SSE？",
+        "简历解析具体怎么做的？解析失败或格式异常怎么处理？",
+        "四维评分的维度和标准是怎么设计的，如何保证评分稳定？",
+        "sql.js落库有什么局限？为什么不用MySQL或SQLite？",
+        "CNN手写识别98.6%准确率，模型结构和超参数是怎么调的？"
+      ],
+      "error": null,
+      "gapList": [],
+      "jdRefList": [],
+      "finished": true,
+      "reviews": 8,
+      "totalMs": 27304
+    },
+    {
+      "id": "N2",
+      "tags": [
+        "无JD",
+        "技术",
+        "弱简历",
+        "真实"
+      ],
+      "startMs": 4892,
+      "genSource": "llm",
+      "total": 8,
+      "jdParsed": false,
+      "jdRole": "",
+      "must": 0,
+      "nice": 0,
+      "gapCount": 0,
+      "jdRefTotal": 0,
+      "jdRefOk": 0,
+      "rounds": [
+        {
+          "i": 0,
+          "ms": 4,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 11,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 0,
+          "ms": 2462,
+          "finished": false,
+          "followUp": true,
+          "llm": true,
+          "replyLen": 30,
+          "asked": true,
+          "overlap": 0
+        },
+        {
+          "i": 1,
+          "ms": 14,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 15,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 1,
+          "ms": 2496,
+          "finished": false,
+          "followUp": true,
+          "llm": true,
+          "replyLen": 42,
+          "asked": true,
+          "overlap": 0
+        },
+        {
+          "i": 2,
+          "ms": 5,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 16,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 2,
+          "ms": 2716,
+          "finished": false,
+          "followUp": true,
+          "llm": true,
+          "replyLen": 57,
+          "asked": true,
+          "overlap": 0.3333333333333333
+        },
+        {
+          "i": 3,
+          "ms": 13,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 16,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 3,
+          "ms": 2502,
+          "finished": false,
+          "followUp": true,
+          "llm": true,
+          "replyLen": 57,
+          "asked": true,
+          "overlap": 0
+        },
+        {
+          "i": 4,
+          "ms": 12,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 16,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 4,
+          "ms": 2551,
+          "finished": false,
+          "followUp": true,
+          "llm": true,
+          "replyLen": 54,
+          "asked": true,
+          "overlap": 0
+        },
+        {
+          "i": 5,
+          "ms": 13,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 19,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 5,
+          "ms": 1801,
+          "finished": false,
+          "followUp": true,
+          "llm": true,
+          "replyLen": 65,
+          "asked": true,
+          "overlap": 0
+        },
+        {
+          "i": 6,
+          "ms": 4,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 19,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 6,
+          "ms": 2058,
+          "finished": false,
+          "followUp": true,
+          "llm": true,
+          "replyLen": 46,
+          "asked": true,
+          "overlap": 0
+        },
+        {
+          "i": 7,
+          "ms": 19,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 15,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 7,
+          "ms": 2345,
+          "finished": false,
+          "followUp": true,
+          "llm": true,
+          "replyLen": 50,
+          "asked": true,
+          "overlap": 0
+        },
+        {
+          "i": 7,
+          "ms": 14,
+          "finished": true,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 25,
+          "asked": false,
+          "overlap": null
+        }
+      ],
+      "reportMs": 4967,
+      "reviewsMs": 7483,
+      "verdict": "",
+      "matchSummary": null,
+      "items": 0,
+      "evidenceOk": 0,
+      "evidenceBad": 0,
+      "questions": [
+        "为什么选人工智能专业？",
+        "食品销售实习中你具体做了什么？",
+        "调整门店陈列时依据什么判断好坏？",
+        "机器学习导论里学了哪些核心算法？",
+        "能说说线性回归梯度下降的推导吗？",
+        "如果用销量数据预测补货，你会怎么建模？",
+        "陈列位置和销量可能存在什么相关性问题？",
+        "销售实习中沟通遇到过什么困难？"
+      ],
+      "error": null,
+      "gapList": [],
+      "jdRefList": [],
+      "finished": true,
+      "reviews": 8,
+      "totalMs": 36440
+    },
+    {
+      "id": "N3",
+      "tags": [
+        "无JD",
+        "HR",
+        "强简历",
+        "训练"
+      ],
+      "startMs": 6372,
+      "genSource": "llm",
+      "total": 8,
+      "jdParsed": false,
+      "jdRole": "",
+      "must": 0,
+      "nice": 0,
+      "gapCount": 0,
+      "jdRefTotal": 0,
+      "jdRefOk": 0,
+      "rounds": [
+        {
+          "i": 0,
+          "ms": 3,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 13,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 1,
+          "ms": 12,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 16,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 2,
+          "ms": 16,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 17,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 3,
+          "ms": 16,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 18,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 3,
+          "ms": 2271,
+          "finished": false,
+          "followUp": true,
+          "llm": true,
+          "replyLen": 45,
+          "asked": true,
+          "overlap": 0.21875
+        },
+        {
+          "i": 4,
+          "ms": 2,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 23,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 5,
+          "ms": 7,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 24,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 6,
+          "ms": 3,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 21,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 7,
+          "ms": 2,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 22,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 7,
+          "ms": 11,
+          "finished": true,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 25,
+          "asked": false,
+          "overlap": null
+        }
+      ],
+      "reportMs": 4865,
+      "reviewsMs": 15167,
+      "verdict": "",
+      "matchSummary": null,
+      "items": 0,
+      "evidenceOk": 0,
+      "evidenceBad": 0,
+      "questions": [
+        "你为什么选择投递这个岗位？",
+        "两段实习都不对口，为什么去做了？",
+        "部长组织活动时你是怎么分工协作的？",
+        "SSE流式追问前端是怎么接收渲染的？",
+        "JWT鉴权你具体怎么实现的，token放哪里？",
+        "sql.js和MySQL有什么区别，为什么选它？",
+        "Docker容器化部署的镜像你怎么构建的？",
+        "CNN项目98.6%准确率，你做过哪些调优？"
+      ],
+      "error": null,
+      "gapList": [],
+      "jdRefList": [],
+      "finished": true,
+      "reviews": 8,
+      "totalMs": 28810
+    },
+    {
+      "id": "N4",
+      "tags": [
+        "无JD",
+        "HR",
+        "弱简历",
+        "训练"
+      ],
+      "startMs": 5666,
+      "genSource": "llm",
+      "total": 8,
+      "jdParsed": false,
+      "jdRole": "",
+      "must": 0,
+      "nice": 0,
+      "gapCount": 0,
+      "jdRefTotal": 0,
+      "jdRefOk": 0,
+      "rounds": [
+        {
+          "i": 0,
+          "ms": 4,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 17,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 0,
+          "ms": 2220,
+          "finished": false,
+          "followUp": true,
+          "llm": true,
+          "replyLen": 56,
+          "asked": true,
+          "overlap": 0.6
+        },
+        {
+          "i": 1,
+          "ms": 18,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 20,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 1,
+          "ms": 1337,
+          "finished": false,
+          "followUp": true,
+          "llm": true,
+          "replyLen": 18,
+          "asked": true,
+          "overlap": 0.5
+        },
+        {
+          "i": 2,
+          "ms": 14,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 18,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 2,
+          "ms": 1383,
+          "finished": false,
+          "followUp": true,
+          "llm": true,
+          "replyLen": 36,
+          "asked": true,
+          "overlap": 1
+        },
+        {
+          "i": 3,
+          "ms": 6,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 23,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 3,
+          "ms": 1139,
+          "finished": false,
+          "followUp": true,
+          "llm": true,
+          "replyLen": 29,
+          "asked": true,
+          "overlap": 0.6
+        },
+        {
+          "i": 4,
+          "ms": 5,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 23,
+          "asked": false,
+          "overlap": null
+        },
+        {
+          "i": 4,
+          "ms": 1691,
+          "finished": false,
+          "followUp": true,
+          "llm": true,
+          "replyLen": 31,
+          "asked": true,
+          "overlap": 1
+        },
+        {
+          "i": 5,
+          "ms": 4,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 23,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 5,
+          "ms": 1214,
+          "finished": false,
+          "followUp": true,
+          "llm": true,
+          "replyLen": 33,
+          "asked": true,
+          "overlap": 1
+        },
+        {
+          "i": 6,
+          "ms": 5,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 24,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 6,
+          "ms": 1385,
+          "finished": false,
+          "followUp": true,
+          "llm": true,
+          "replyLen": 45,
+          "asked": true,
+          "overlap": 0.6
+        },
+        {
+          "i": 7,
+          "ms": 16,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 24,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 7,
+          "ms": 2175,
+          "finished": false,
+          "followUp": true,
+          "llm": true,
+          "replyLen": 35,
+          "asked": true,
+          "overlap": 0
+        },
+        {
+          "i": 7,
+          "ms": 18,
+          "finished": true,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 25,
+          "asked": false,
+          "overlap": null
+        }
+      ],
+      "reportMs": 4639,
+      "reviewsMs": 8814,
+      "verdict": "",
+      "matchSummary": null,
+      "items": 0,
+      "evidenceOk": 0,
+      "evidenceBad": 0,
+      "questions": [
+        "你为什么想做与机器学习相关的岗位？",
+        "人工智能专业课程里你最喜欢哪门？为什么？",
+        "体育委员经历里你负责过什么具体工作？",
+        "机器学习导论课里你学过哪些算法？举个应用例子。",
+        "请讲讲线性代数中的矩阵运算在机器学习里的用途。",
+        "门店陈列工作中你具体调整过哪些陈列？效果如何？",
+        "销售实习中你遇到最难沟通的顾客是谁？怎么处理的？",
+        "实习只有一个月就结束，原因是什么？你有什么反思？"
+      ],
+      "error": null,
+      "gapList": [],
+      "jdRefList": [],
+      "finished": true,
+      "reviews": 8,
+      "totalMs": 31818
+    },
+    {
+      "id": "S1",
+      "tags": [
+        "稳定性对照",
+        "第1次",
+        "有JD",
+        "技术",
+        "强简历"
+      ],
+      "startMs": 12250,
+      "genSource": "llm",
+      "total": 8,
+      "jdParsed": true,
+      "jdRole": "AI应用开发工程师（校招）",
+      "must": 6,
+      "nice": 0,
+      "gapCount": 0,
+      "jdRefTotal": 3,
+      "jdRefOk": 3,
+      "rounds": [
+        {
+          "i": 0,
+          "ms": 4,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 22,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 1,
+          "ms": 12,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 26,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 2,
+          "ms": 17,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 32,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 3,
+          "ms": 15,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 24,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 4,
+          "ms": 16,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 25,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 5,
+          "ms": 16,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 23,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 6,
+          "ms": 5,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 35,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 7,
+          "ms": 10,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 35,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 7,
+          "ms": 18,
+          "finished": true,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 25,
+          "asked": false,
+          "overlap": null
+        }
+      ],
+      "reportMs": 9146,
+      "reviewsMs": 16207,
+      "verdict": "匹配度较高",
+      "matchSummary": {
+        "total": 6,
+        "met": 4,
+        "partial": 2,
+        "missing": 0
+      },
+      "items": 6,
+      "evidenceOk": 6,
+      "evidenceBad": 0,
+      "questions": [
+        "为什么选毕设做AI面试教练而不是纯算法方向？",
+        "两段实习和AI开发岗关联不大，这段经历给你什么帮助？",
+        "你熟悉TypeScript吗？JS和TS在实际项目里你怎么取舍？",
+        "SSE流式追问是怎么实现的，断线或超时怎么处理？",
+        "四维评分的维度怎么定？大模型评分的稳定性如何保证？",
+        "简历解析用了什么方案？格式混乱的简历怎么兜底？",
+        "为什么选sql.js而不是MySQL或SQLite？数据量大时会怎样？",
+        "RAG和Embedding你接触过吗？你的出题系统可以用它们怎么改进？"
+      ],
+      "error": null,
+      "gapList": [],
+      "jdRefList": [
+        {
+          "ref": "熟悉至少一门编程语言，如 Python、Go、Java、TypeScript",
+          "ok": true
+        },
+        {
+          "ref": "具备扎实的软件工程基础，理解常见后端开发、数据库、接口设计和系统部署",
+          "ok": true
+        },
+        {
+          "ref": "了解 Prompt、RAG、Function Calling、Agent、Emb",
+          "ok": true
+        }
+      ],
+      "finished": true,
+      "reviews": 8,
+      "totalMs": 37783
+    },
+    {
+      "id": "S2",
+      "tags": [
+        "稳定性对照",
+        "第2次",
+        "有JD",
+        "技术",
+        "强简历"
+      ],
+      "startMs": 13092,
+      "genSource": "llm",
+      "total": 8,
+      "jdParsed": true,
+      "jdRole": "AI应用开发工程师",
+      "must": 6,
+      "nice": 1,
+      "gapCount": 0,
+      "jdRefTotal": 2,
+      "jdRefOk": 2,
+      "rounds": [
+        {
+          "i": 0,
+          "ms": 4,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 26,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 1,
+          "ms": 17,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 27,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 2,
+          "ms": 16,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 24,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 3,
+          "ms": 16,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 23,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 4,
+          "ms": 15,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 23,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 5,
+          "ms": 15,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 29,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 6,
+          "ms": 16,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 22,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 7,
+          "ms": 15,
+          "finished": false,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 34,
+          "asked": true,
+          "overlap": null
+        },
+        {
+          "i": 7,
+          "ms": 5,
+          "finished": true,
+          "followUp": false,
+          "llm": false,
+          "replyLen": 25,
+          "asked": false,
+          "overlap": null
+        }
+      ],
+      "reportMs": 11285,
+      "reviewsMs": 16587,
+      "verdict": "匹配度较高",
+      "matchSummary": {
+        "total": 6,
+        "met": 4,
+        "partial": 2,
+        "missing": 0
+      },
+      "items": 7,
+      "evidenceOk": 7,
+      "evidenceBad": 0,
+      "questions": [
+        "两段实习与AI开发无关，为什么转向AI应用开发岗位？",
+        "GPA 3.0、排名中游，你如何证明自己胜任这个岗位？",
+        "毕设里简历解析是怎么实现的？用了大模型还是规则？",
+        "SSE 流式追问你是怎么实现的？断连怎么处理？",
+        "四维评分的维度和打分依据是什么？如何保证稳定？",
+        "sql.js 而非 MySQL，为什么这样选？有什么局限？",
+        "容器化部署具体怎么做的？镜像多大、如何优化？",
+        "JD 要求了解 RAG、Embedding，你有实际接触或学习过吗？"
+      ],
+      "error": null,
+      "gapList": [],
+      "jdRefList": [
+        {
+          "ref": "具备扎实的软件工程基础，理解常见后端开发、数据库、接口设计和系统部署",
+          "ok": true
+        },
+        {
+          "ref": "了解 Prompt、RAG、Function Calling、Agent、Emb",
+          "ok": true
+        }
+      ],
+      "finished": true,
+      "reviews": 8,
+      "totalMs": 41146
+    }
+  ]
+}
