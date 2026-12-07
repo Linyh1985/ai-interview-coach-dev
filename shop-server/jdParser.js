@@ -39,6 +39,52 @@ const toList = (v, limit, maxLen) => {
     .slice(0, limit)
 }
 
+// —— 把模型改写过的一条要求落回 JD 原句 ——
+// 模型很爱把「有销售或服务类实习经历优先」压成「有销售类实习经历」，
+// 这样报告里说「因为 JD 要求这条」时，用户在原文里搜不到，等于自己拆自己的台。
+// 这里按分号/句号/换行切出候选原句，取和这条要求最像的一句，直接截取原文返回。
+const norm = (s) =>
+  String(s || '')
+    .toLowerCase()
+    .replace(/\s+/g, '')
+    .replace(/[，。、；：！？,.;:!?"'“”‘’（）()【】\[\]「」《》<>·—\-_/\\+&|]/g, '')
+
+const cov = (a, b) => {
+  const x = norm(a)
+  const y = norm(b)
+  if (!x || !y) return 0
+  if (y.includes(x)) return 1
+  let hit = 0
+  let total = 0
+  for (let i = 0; i + 2 <= x.length; i++) {
+    total += 1
+    if (y.includes(x.slice(i, i + 2))) hit += 1
+  }
+  return total ? hit / total : 0
+}
+
+const clausePool = (text) =>
+  String(text || '')
+    .split(/[\n；;。]/)
+    .map((s) => s.replace(/^\s*(?:[-*•]|\d+[.、)])\s*/, '').replace(/\s+/g, ' ').trim())
+    .filter((s) => s.length >= 4)
+
+const groundReq = (req, pool, used) => {
+  let best = { text: '', score: 0 }
+  pool.forEach((cand) => {
+    if (used && used.has(cand)) return
+    const s = Math.max(cov(req, cand), cov(cand, req))
+    if (s > best.score) best = { text: cand, score: s }
+  })
+  // 0.5 是「至少一半二字组对得上」：够把改写句接回原句，又不会把完全无关的句子硬贴上来
+  if (best.score < 0.5) return String(req || '').trim()
+  if (used) used.add(best.text)
+  return best.text.slice(0, 60)
+}
+
+// 同一条原句只能被认领一次，否则两条要求会变成同一句，序号也就分不清了
+const groundList = (list, pool, used) => list.map((r) => groundReq(r, pool, used))
+
 /**
  * 把 JD 原文压成结构化要求
  * @param {string} raw JD 原文
@@ -56,6 +102,7 @@ async function parseJd(raw) {
     '你是招聘需求分析器。任务是把一段招聘 JD 拆成结构化的岗位要求，供后续面试出题使用。',
     '只提取 JD 里明确写出的内容，不要推测、不要补充行业常识、不要复述公司介绍与福利待遇。',
     '要求必须具体到能被面试提问的程度：写「熟悉 Vue3 组合式 API 与状态管理」，不要写「有前端经验」。',
+    '尽量照抄 JD 原句，只删修饰语、不要换同义词；换词会导致后面无法在原文里核对。',
   ].join('')
 
   const user = [
@@ -79,7 +126,7 @@ async function parseJd(raw) {
         { role: 'system', content: system },
         { role: 'user', content: user },
       ],
-      { timeoutMs: 30000, maxTokens: 800 },
+      { timeoutMs: 30000, maxTokens: 800, scene: 'jd_parse' },
     )
   } catch (e) {
     console.warn('[JD] 调用模型失败，按无 JD 处理：', (e && e.message) || e)
@@ -99,6 +146,12 @@ async function parseJd(raw) {
     keywords: toList(obj.keywords, 8, 24),
     responsibilities: toList(obj.responsibilities, 4, 40),
   }
+
+  // 要求落回原句：报告里引用的每一条都必须能在 JD 原文搜到
+  const pool = clausePool(clipped)
+  const used = new Set()
+  jd.must = groundList(jd.must, pool, used)
+  jd.nice = groundList(jd.nice, pool, used)
 
   const demandCount = jd.must.length + jd.nice.length
   if (demandCount < 3) {

@@ -236,6 +236,20 @@ app.get('/api/auth/profile', authRequired, (req, res) => {
   res.json({ user: authService.getUserProfile(req.user.id) })
 })
 
+// 探活接口（公开）：给部署平台/监控/本地脚本一个不依赖登录的 200。
+// 只报「活着 + 版本 + 依赖是否就绪」，不暴露任何配置与数据。
+app.get('/api/health', (req, res) => {
+  const llm = llmClient.status()
+  res.json({
+    ok: true,
+    service: 'ai-interview-coach',
+    time: new Date().toISOString(),
+    uptimeSec: Math.round(process.uptime()),
+    llmReady: !!llm.configured,
+    embeddingReady: !!embeddingClient.status().configured,
+  })
+})
+
 // Lv2 骨架自检：核对大模型配置是否就位（不返回 Key 明文）；未配置时前端/联调可据此走规则兜底
 app.get('/api/llm/status', authRequired, (req, res) => {
   res.json({ ...llmClient.status(), embedding: embeddingClient.status(), recentErrors: llmClient.getRecentErrors() })
@@ -1164,6 +1178,25 @@ app.post('/api/report/reviews', authRequired, async (req, res) => {
     sessionService.saveSessionState(session.session_id, session.state)
   }
   res.json({ reviews, cached: false, degraded: !reviews.length })
+})
+
+// 整场时间到 / 用户主动结束：只做收尾标记，报告照常生成
+// 与 /api/chat 的「答完题」不同，这里不产生新问答，仅把状态置为已完成
+app.post('/api/interview/end', authRequired, async (req, res) => {
+  const { sessionId } = req.body || {}
+  if (typeof sessionId !== 'string' || !sessionId.trim()) {
+    return res.status(400).json({ message: '缺少 sessionId' })
+  }
+  const sid = sessionId.trim()
+  const session = sessionService.getSession(sid, req.user.id)
+  if (!session) {
+    return res.status(404).json({ message: '会话不存在，请先开始面试' })
+  }
+  const state = session.state || {}
+  state.finished = true
+  sessionService.saveSessionState(sid, state)
+  sessionService.markFinished(sid)
+  res.json({ sessionId: sid, finished: true })
 })
 
 app.post('/api/report', authRequired, async (req, res) => {

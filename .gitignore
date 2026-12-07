@@ -60,3 +60,8 @@ data/*.bak
 
 # 例外：.env.production 只含公开后端地址，无密钥，纳入版本管理
 !.env.production
+# 会话导出（含真实用户对话内容，禁止提交）
+data/export/
+# 离线评测原始结果（体积大，报告已入 docs）
+data/eval/result-*.json
+

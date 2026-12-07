@@ -49,6 +49,9 @@ export const analyzeResume = async (payload) => {
   return aiRequest.post('/interview/start', payload)
 }
 
+// 整场时间到 / 主动结束：提前收尾，报告仍可正常生成
+export const endInterview = (sessionId) => aiRequest.post('/interview/end', { sessionId })
+
 // 任务2：多轮模拟面试对话
 export const chatWithAI = async ({ sessionId, message }) => {
   const res = await aiRequest.post('/chat', { sessionId, message })

@@ -16,6 +16,9 @@ export default defineConfig({
   ],
   server: {
     port: 5173,
+    // 允许局域网访问：同学用手机/电脑连同一个 WiFi 时，可通过 http://<你的局域网IP>:5173 打开
+    // 只影响本地开发服务器，不影响线上构建产物
+    host: true,
     // 核心配置：代理跨域
     proxy: {
       // 只要前端请求以 /api 开头，就转发给后端 3000 端口

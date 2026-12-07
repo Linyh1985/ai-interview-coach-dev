@@ -105,7 +105,7 @@ async function matchJd({ jd, resumeText, answersText = '' }) {
         { role: 'system', content: system },
         { role: 'user', content: user },
       ],
-      { timeoutMs: 60000, maxTokens: 1500 },
+      { timeoutMs: 60000, maxTokens: 1500, scene: 'job_match' },
     )
   } catch (e) {
     console.warn('[JDMatch] 调用模型失败，报告不展示匹配度：', (e && e.message) || e)

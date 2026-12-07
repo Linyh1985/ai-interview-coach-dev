@@ -75,6 +75,17 @@ function saveSessionState(sid, state) {
   )
 }
 
+// 整场时间到 / 主动结束：标记完成，让报告与历史列表都能正常走完
+// 只改完成标记，不动分数；报告生成时仍会重新计算并写 scores_json
+function markFinished(sid) {
+  const db = getDb()
+  db.prepare(
+    `UPDATE interview_sessions
+       SET finished=1, finished_at = COALESCE(finished_at, datetime('now','localtime'))
+     WHERE session_id=?`,
+  ).run(sid)
+}
+
 // 写入一条问答明细
 function addMessage({ sid, userId, role, type, stage, content, isFollowUp }) {
   const db = getDb()
@@ -195,6 +206,7 @@ module.exports = {
   createSession,
   getSession,
   saveSessionState,
+  markFinished,
   addMessage,
   listRecentMessages,
   saveReport,

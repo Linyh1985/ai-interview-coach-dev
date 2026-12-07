@@ -35,6 +35,9 @@ export const chatWithAI = async ({ sessionId, message }) => {
   }
 }
 
+// 提前结束：整场倒计时到点或用户主动结束，置 finished 后才能出报告
+export const endInterview = (sessionId) => post('/interview/end', { sessionId })
+
 // 任务3：评估报告
 export const fetchReport = (sessionId) => post('/report', { sessionId })
 

@@ -7,6 +7,7 @@
 
 const config = require('./config')
 const { buildMessages } = require('./llmPrompts')
+const { logCall } = require('./llmCallLog')
 
 const llm = config.llm
 
@@ -33,6 +34,21 @@ async function chatCompletionRaw(messages, opts = {}) {
   const controller = new AbortController()
   // 允许调用方按场景放宽超时：长文本生成（如整场出题）用全局 15 秒不够
   const timer = setTimeout(() => controller.abort(), opts.timeoutMs || llm.timeoutMs)
+  const startedAt = Date.now()
+  const promptChars = messages.reduce((n, m) => n + String(m && m.content ? m.content : '').length, 0)
+  const scene = opts.scene || 'unknown'
+  const log = (ok, extra = {}) => {
+    logCall({
+      scene,
+      model: llm.model,
+      ms: Date.now() - startedAt,
+      ok,
+      promptChars,
+      replyChars: extra.replyChars || 0,
+      status: extra.status || '',
+      error: extra.error || '',
+    })
+  }
 
   try {
     const bodyPayload = {
@@ -69,6 +85,7 @@ async function chatCompletionRaw(messages, opts = {}) {
       try { snippet = (await resp.text()).slice(0, 200) } catch (e) { /* 忽略 */ }
       console.warn('[LLM] 接口返回非 200：', resp.status)
       recordError('http', `${resp.status} ${snippet}`)
+      log(false, { status: String(resp.status), error: snippet })
       return null
     }
     const data = await resp.json()
@@ -76,12 +93,14 @@ async function chatCompletionRaw(messages, opts = {}) {
       ? data.choices[0].message
       : null
     const finishReason = data && data.choices && data.choices[0] && data.choices[0].finish_reason
+    log(true, { replyChars: message && message.content ? String(message.content).length : 0 })
     return { message, finishReason: finishReason || '' }
   } catch (err) {
     const reason = err && err.name === 'AbortError' ? '超时' : (err && err.message) || '未知错误'
     const cause = err && err.cause ? ` | cause: ${err.cause.code || err.cause.message || err.cause}` : ''
     console.warn('[LLM] 调用失败，降级规则引擎：', reason)
     recordError('fetch', reason + cause)
+    log(false, { status: err && err.name === 'AbortError' ? 'timeout' : 'fetch', error: reason + cause })
     return null
   } finally {
     clearTimeout(timer)
@@ -223,14 +242,14 @@ function parseJsonArrayBlock(text) {
 async function generateReply({ profile, scene, question, userAnswer, history, followPlan }, opts = {}) {
   if (!isLlmConfigured()) return null
   const messages = buildMessages({ profile, scene, question, userAnswer, history, followPlan })
-  return chatCompletion(messages, opts)
+  return chatCompletion(messages, { ...opts, scene: opts.scene || scene || 'follow_up' })
 }
 
 // 结构化生成入口：要求模型输出 JSON，解析为对象；不可用 / 解析失败返回 null，由调用方回退规则模板
 async function generateStructuredReply(input) {
   if (!isLlmConfigured()) return null
   const messages = buildMessages(input)
-  const content = await chatCompletion(messages)
+  const content = await chatCompletion(messages, { scene: (input && input.scene) || 'structured' })
   return parseJsonBlock(content)
 }
 
@@ -238,7 +257,7 @@ async function generateStructuredReply(input) {
 async function generateStructuredArray(input, opts = {}) {
   if (!isLlmConfigured()) return null
   const messages = buildMessages(input)
-  const content = await chatCompletion(messages, opts)
+  const content = await chatCompletion(messages, { ...opts, scene: opts.scene || (input && input.scene) || 'structured_array' })
   return parseJsonArrayBlock(content)
 }
 

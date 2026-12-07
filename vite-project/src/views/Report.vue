@@ -6,6 +6,8 @@ import { RadarChart } from 'echarts/charts'
 import { RadarComponent, TooltipComponent } from 'echarts/components'
 import { CanvasRenderer } from 'echarts/renderers'
 import { fetchReport, fetchReportReviews, getSessionDetail } from '../utils/ai'
+import { drawShareCard } from '../utils/shareCard'
+import { showToast } from 'vant'
 
 // 按需引入：只打包雷达图需要的模块，避免整包 echarts（约 1MB）
 echarts.use([RadarChart, RadarComponent, TooltipComponent, CanvasRenderer])
@@ -236,6 +238,76 @@ const verdictClass = computed(() => {
   if (v === '暂不匹配') return 'verdict-bad'
   return 'verdict-warn'
 })
+
+// ----------------------------------------------------------------------
+// 分享图（4.3）：Canvas 现画，只带结论与分数，不带简历原文
+// ----------------------------------------------------------------------
+const shareOpen = ref(false)
+const shareImg = ref('')
+const shareAvg = computed(() => {
+  const list = (report.value && report.value.scores) || []
+  if (!list.length) return 0
+  return Math.round(list.reduce((a, b) => a + (Number(b.score) || 0), 0) / list.length)
+})
+const cardSummary = computed(() => {
+  const s = (report.value && report.value.summary) || ''
+  if (!s || /暂未生成/.test(s)) return ''
+  // 卡片只放一句，太长会在两行后省略
+  let one = s.split(/(?<=[。；;])/)[0] || s
+  if (one.length > 52) one = one.slice(0, 52)
+  return one.replace(/[，,。；;、\s]+$/, '')
+})
+
+const shareText = computed(() => {
+  const r = report.value
+  if (!r) return ''
+  const m = jobMatch.value
+  const parts = [r.position]
+  if (shareAvg.value > 0) parts[0] = `${r.position}｜综合 ${shareAvg.value} 分`
+  if (m) parts.push(`${m.verdict}（硬性要求 ${m.summary.met}/${m.summary.total} 项满足）`)
+  if (r.summary && !/暂未生成/.test(r.summary)) parts.push(r.summary.replace(/[。；;]\s*$/, ''))
+  parts.push('用 AI 模拟面试教练练的')
+  return parts.join('，')
+})
+
+const openShare = () => {
+  try {
+    shareImg.value = drawShareCard({
+      position: (report.value && report.value.position) || '模拟面试',
+      scores: (report.value && report.value.scores) || [],
+      verdict: jobMatch.value ? jobMatch.value.verdict : '',
+      reqMet: jobMatch.value ? jobMatch.value.summary.met : 0,
+      reqTotal: jobMatch.value ? jobMatch.value.summary.total : 0,
+      summary: cardSummary.value,
+      answered: (report.value && report.value.answered) || 0,
+      questions: (report.value && report.value.total) || 0,
+    })
+    shareOpen.value = true
+  } catch (e) {
+    showToast('分享图生成失败，可先复制文案')
+  }
+}
+
+const saveShareImage = () => {
+  if (!shareImg.value) return
+  const a = document.createElement('a')
+  a.href = shareImg.value
+  a.download = `面试报告-${Date.now()}.png`
+  document.body.appendChild(a)
+  a.click()
+  document.body.removeChild(a)
+  showToast('已保存，手机端可在相册查看')
+}
+
+const copyShareText = async () => {
+  try {
+    await navigator.clipboard.writeText(shareText.value)
+    showToast('文案已复制')
+  } catch (e) {
+    showToast('复制失败，请长按文字手动复制')
+  }
+}
+
 const comparisonRows = computed(() => {
   const c = comparison.value
   if (!c || !report.value) return []
@@ -325,6 +397,9 @@ onBeforeUnmount(() => {
           </template>
         </div>
         <div class="summary-text">{{ report.summary }}</div>
+        <div class="summary-actions">
+          <van-button size="small" plain type="primary" icon="share-o" @click="openShare">生成分享图</van-button>
+        </div>
       </div>
 
       <!-- 岗位匹配度（阶段五 5.3）：只在贴了 JD 的场次出现 -->
@@ -583,6 +658,23 @@ onBeforeUnmount(() => {
         <van-button block type="primary" @click="exportReport">导出 PDF 报告</van-button>
       </div>
     </template>
+
+    <!-- 分享图（4.3） -->
+    <van-popup v-model:show="shareOpen" position="bottom" round class="share-popup">
+      <div class="share-panel">
+        <div class="share-head">
+          <span class="share-title">分享这份报告</span>
+          <van-icon name="cross" @click="shareOpen = false" />
+        </div>
+        <div class="share-tip">图里只有分数和结论，不含简历原文</div>
+        <img v-if="shareImg" :src="shareImg" class="share-img" alt="面试报告分享图" />
+        <div class="share-actions">
+          <van-button size="small" plain type="primary" @click="copyShareText">复制文案</van-button>
+          <van-button size="small" type="primary" @click="saveShareImage">保存图片</van-button>
+        </div>
+        <div class="share-text">{{ shareText }}</div>
+      </div>
+    </van-popup>
   </div>
 </template>
 
@@ -1081,5 +1173,60 @@ onBeforeUnmount(() => {
     box-shadow: none;
     border: 1px solid #eee;
   }
+}
+
+/* 分享图 */
+.summary-actions {
+  margin-top: 12px;
+  display: flex;
+  justify-content: flex-end;
+}
+
+.share-popup {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+.share-panel {
+  padding: 16px 16px 20px;
+}
+
+.share-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 16px;
+  font-weight: 600;
+  color: #323233;
+}
+
+.share-tip {
+  margin-top: 4px;
+  font-size: 12px;
+  color: #969799;
+}
+
+.share-img {
+  width: 100%;
+  margin-top: 12px;
+  border-radius: 12px;
+  display: block;
+}
+
+.share-actions {
+  display: flex;
+  gap: 12px;
+  justify-content: center;
+  margin-top: 14px;
+}
+
+.share-text {
+  margin-top: 12px;
+  padding: 10px 12px;
+  background: #f7f8fa;
+  border-radius: 8px;
+  font-size: 12px;
+  line-height: 1.6;
+  color: #646566;
+  word-break: break-all;
 }
 </style>

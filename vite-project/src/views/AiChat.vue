@@ -1,7 +1,7 @@
 <script setup>
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { chatWithAIStream, resetSession, transcribeAudio } from '../utils/ai'
+import { chatWithAIStream, endInterview, resetSession, transcribeAudio } from '../utils/ai'
 import { showConfirmDialog, showToast } from 'vant'
 
 const router = useRouter()
@@ -54,6 +54,9 @@ const timingCfg = JSON.parse(localStorage.getItem('interview_timing') || '{}') |
 const limitEnabled = interviewMode === 'real' && Number(timingCfg.answerSec) > 0
 const answerLimitSec = Number(timingCfg.answerSec) || 120
 const followLimitSec = Number(timingCfg.followUpSec) || 60
+// 整场上限（默认 25 分钟）与开考前的准备时间（默认 30 秒，可跳过）
+const totalLimitSec = Number(timingCfg.totalSec) || 0
+const prepareLimitSec = Number(timingCfg.prepareSec) || 0
 
 const remainSec = ref(0)
 const timerRunning = ref(false)
@@ -87,7 +90,7 @@ const autoSubmit = () => {
 
 const startTimer = (seconds) => {
   stopTimer()
-  if (!limitEnabled || progress.value.finished) {
+  if (!limitEnabled || progress.value.finished || sessionExpired.value) {
     remainSec.value = 0
     return
   }
@@ -104,8 +107,89 @@ const startTimer = (seconds) => {
 }
 
 // ----------------------------------------------------------------------
-// 多模态行为分析：思考时长 + 回答语速
+// 整场上限 + 开考前准备（阶段五补完）
+// 整场用「截止时间戳」而不是逐秒递减，刷新页面也不会把时间重置
 // ----------------------------------------------------------------------
+const DEADLINE_KEY = 'interview_deadline'
+const sessionRemain = ref(0)
+const sessionRunning = ref(false)
+const sessionExpired = ref(false)
+const prepareRemain = ref(0)
+const preparing = ref(false)
+let sessionTimer = null
+let prepareTimer = null
+
+const sessionText = computed(() => {
+  const s = Math.max(0, sessionRemain.value)
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
+})
+const sessionDanger = computed(() => sessionRunning.value && sessionRemain.value > 0 && sessionRemain.value <= 60)
+
+const stopSessionTimer = () => {
+  if (sessionTimer) { clearInterval(sessionTimer); sessionTimer = null }
+  sessionRunning.value = false
+}
+
+const endSessionNow = async (reason) => {
+  if (sessionExpired.value) return
+  sessionExpired.value = true
+  stopSessionTimer()
+  stopTimer()
+  stopPrepare()
+  // 正在作答的内容先提交，别白白丢掉
+  // 正在作答的内容先提交，别白白丢掉（这是整场结束后唯一允许的一次提交）
+  if (inputText.value.trim() && !sending.value && !progress.value.finished) {
+    await sendMessage({ allowAfterEnd: true })
+  }
+  try {
+    await endInterview(sessionId.value)
+  } catch (e) { /* 后端打不通也不挡用户看报告 */ }
+  progress.value = { ...progress.value, finished: true }
+  localStorage.removeItem(DEADLINE_KEY)
+  showToast(reason || '整场时间到，已结束')
+}
+
+const startSessionTimer = () => {
+  if (!limitEnabled || totalLimitSec <= 0 || progress.value.finished || sessionExpired.value) return
+  let deadline = Number(localStorage.getItem(DEADLINE_KEY) || 0)
+  if (!deadline || deadline < Date.now() - totalLimitSec * 1000) {
+    deadline = Date.now() + totalLimitSec * 1000
+    localStorage.setItem(DEADLINE_KEY, String(deadline))
+  }
+  const tick = () => {
+    sessionRemain.value = Math.max(0, Math.round((deadline - Date.now()) / 1000))
+    if (sessionRemain.value <= 0) endSessionNow('整场时间到，已结束并生成报告')
+  }
+  stopSessionTimer()
+  tick()
+  sessionRunning.value = true
+  sessionTimer = setInterval(tick, 1000)
+}
+
+const stopPrepare = () => {
+  if (prepareTimer) { clearInterval(prepareTimer); prepareTimer = null }
+  preparing.value = false
+}
+
+// 准备阶段结束/被跳过 → 自动向面试官要第一题（用户不用先打一句话）
+const beginInterview = () => {
+  stopPrepare()
+  prepareRemain.value = 0
+  if (progress.value.index >= 0 || sending.value) return
+  sendMessage({ silent: true, text: '准备好了，开始吧' })
+}
+
+const startPrepare = (seconds) => {
+  if (!limitEnabled || !(seconds > 0)) { beginInterview(); return }
+  prepareRemain.value = Number(seconds)
+  preparing.value = true
+  prepareTimer = setInterval(() => {
+    prepareRemain.value -= 1
+    if (prepareRemain.value <= 0) beginInterview()
+  }, 1000)
+}
+
+
 const METRICS_KEY = 'interview_metrics'
 // 面试官抛出问题的时间点，用于计算「思考时长」
 let questionAt = 0
@@ -548,15 +632,19 @@ const scrollSoon = () => {
   }, 80)
 }
 
-const sendMessage = async () => {
-  const text = inputText.value.trim()
+const sendMessage = async (opts = {}) => {
+  const silent = Boolean(opts && opts.silent)
+  const allowAfterEnd = Boolean(opts && opts.allowAfterEnd)
+  const raw = opts && opts.text !== undefined ? String(opts.text) : inputText.value
+  const text = raw.trim()
   if (!text || sending.value || progress.value.finished) return
+  if (sessionExpired.value && !allowAfterEnd) return
 
   // 提交即停表；等面试官回复后再按「新题/追问」重新起表
   const prevIndex = progress.value.index
   stopTimer()
 
-  // 记录本次作答的行为数据：语音走识别结果，文字输入只算思考时长
+  // 自动开场那句只是向面试官要第一题：不进对话、不计行为指标，但 metric 仍要传（后端接口需要）
   const metric = pendingVoiceMetric || {
     think: questionAt ? Math.max(1, Math.round((Date.now() - questionAt) / 1000)) : null,
     speed: null,
@@ -564,13 +652,16 @@ const sendMessage = async () => {
     source: 'text',
   }
   pendingVoiceMetric = null
-  saveMetric(metric)
 
-  const voiceTag =
-    metric.source === 'voice'
-      ? `（语音作答：思考 ${metric.think ?? '-'} 秒，语速 ${metric.speed ?? '-'} 字/分）`
-      : ''
-  addMessage('user', voiceTag ? `${text}\n${voiceTag}` : text)
+  if (!silent) {
+    saveMetric(metric)
+
+    const voiceTag =
+      metric.source === 'voice'
+        ? `（语音作答：思考 ${metric.think ?? '-'} 秒，语速 ${metric.speed ?? '-'} 字/分）`
+        : ''
+    addMessage('user', voiceTag ? `${text}\n${voiceTag}` : text)
+  }
 
   inputText.value = ''
   sending.value = true
@@ -626,15 +717,19 @@ const sendMessage = async () => {
       total: res.total,
       type: res.type,
       stage: res.stage,
-      finished: res.finished,
+      // 整场已结束时，迟到的回复不能把 finished 改回 false
+      finished: res.finished || sessionExpired.value,
     }
     // 面试官刚问完，重新计时
     questionAt = res.finished ? 0 : Date.now()
     // 题号没变说明这是追问：追问时限更短；新题给完整作答时间
     if (res.finished) {
       stopTimer()
+      stopSessionTimer()
     } else {
       startTimer(res.index === prevIndex ? followLimitSec : answerLimitSec)
+      // 首题到达时开始算整场时间
+      if (!sessionRunning.value) startSessionTimer()
     }
   } catch (error) {
     // 主动中止（切页 / 关闭标签）不算错误，不往对话里塞红字
@@ -671,9 +766,15 @@ const clearHistory = () => {
       localStorage.removeItem(PROGRESS_KEY)
       questionAt = 0
       stopTimer()
+      stopSessionTimer()
+      stopPrepare()
+      sessionExpired.value = false
+      sessionRemain.value = 0
+      localStorage.removeItem(DEADLINE_KEY)
       remainSec.value = 0
       addMessage('ai', WELCOME)
       showToast('已重新开始')
+      startPrepare(prepareLimitSec)
     })
     .catch(() => {})
 }
@@ -681,9 +782,15 @@ const clearHistory = () => {
 onMounted(() => {
   if (messages.value.length === 0) addMessage('ai', WELCOME)
 
-  // 真实模式：从别处切回来时，若上一题还没答，接着计时
-  if (limitEnabled && !progress.value.finished && progress.value.index >= 0) {
-    startTimer(answerLimitSec)
+  if (!progress.value.finished) {
+    if (progress.value.index < 0) {
+      // 刚进来、还没开题：真实模式给一段准备时间，到点自动开题；训练模式直接开题
+      startPrepare(prepareLimitSec)
+    } else {
+      // 真实模式：从别处切回来时，整场与本题都接着计时
+      startSessionTimer()
+      if (limitEnabled) startTimer(answerLimitSec)
+    }
   }
 
   // 语音实例懒加载，首次点击语音按钮时再创建；浏览器不支持则提示降级为文字
@@ -741,10 +848,18 @@ onUnmounted(() => {
     </div>
 
     <!-- 真实模式倒计时：训练模式不渲染 -->
-    <div v-if="limitEnabled && timerRunning" class="timer-bar" :class="{ danger: timerDanger }">
+    <div v-if="limitEnabled && (timerRunning || sessionRunning)" class="timer-bar" :class="{ danger: timerDanger || sessionDanger }">
       <van-icon name="clock-o" />
-      <span class="timer-text">剩余作答 {{ remainText }}</span>
+      <span v-if="timerRunning" class="timer-text">本题剩余 {{ remainText }}</span>
+      <span v-else class="timer-text">{{ sessionExpired ? '本场已结束' : '准备中' }}</span>
+      <span v-if="sessionRunning" class="timer-session">整场 {{ sessionText }}</span>
       <span class="timer-tip">超时自动提交</span>
+    </div>
+
+    <!-- 开考前准备：真实模式给一段准备时间，可提前开始 -->
+    <div v-if="preparing" class="prepare-bar">
+      <span class="prepare-text">准备中 {{ prepareRemain }} 秒后开始，可先看一遍简历</span>
+      <van-button size="mini" type="primary" @click="beginInterview">准备好了</van-button>
     </div>
 
     <!-- 消息 -->
@@ -930,6 +1045,32 @@ onUnmounted(() => {
 .timer-text {
   font-weight: 600;
   font-variant-numeric: tabular-nums;
+}
+
+/* 整场剩余时间：字号小一号，避免和本题倒计时抢注意力 */
+.timer-session {
+  padding-left: 8px;
+  border-left: 1px solid rgba(0, 0, 0, 0.08);
+  font-size: 12px;
+  color: #646566;
+  font-variant-numeric: tabular-nums;
+}
+
+.prepare-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 16px;
+  background: #ecf5ff;
+  border-bottom: 1px solid #d9ecff;
+  flex-shrink: 0;
+}
+
+.prepare-text {
+  flex: 1;
+  font-size: 12px;
+  color: #1989fa;
+  line-height: 1.4;
 }
 
 .timer-tip {

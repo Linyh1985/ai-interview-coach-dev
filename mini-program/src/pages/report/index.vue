@@ -43,6 +43,7 @@ const buildHistoryReport = (detail) => {
     total,
     finished: !!detail.finished,
     messages,
+    jobMatch: detail.jobMatch || null,
   }
 }
 
@@ -180,6 +181,15 @@ const radarOption = computed(() => {
   }
 })
 
+// 岗位匹配度（只有贴了 JD 的场次才有）
+const jobMatch = computed(() => (report.value && report.value.jobMatch) || null)
+const verdictTone = computed(() => {
+  const v = jobMatch.value && jobMatch.value.verdict
+  if (v === '匹配度较高') return { cls: 'tone-good', color: '#07c160' }
+  if (v === '暂不匹配') return { cls: 'tone-bad', color: '#ee0a24' }
+  return { cls: 'tone-warn', color: '#ff8f1f' }
+})
+
 const scoreColor = (score) => {
   if (score >= 80) return '#07c160'
   if (score >= 60) return '#1989fa'
@@ -234,6 +244,28 @@ onLoad((options) => {
           <text v-if="isHistory && report.finished"> · 已完成</text>
         </view>
         <view class="summary-text">{{ report.summary }}</view>
+      </view>
+
+      <!-- 岗位匹配度：贴了 JD 才有 -->
+      <view v-if="jobMatch" class="card">
+        <view class="card-title">
+          <view class="title-bar"></view>
+          <view class="title-text">岗位匹配度</view>
+          <view class="title-bar"></view>
+        </view>
+        <view class="match-head">
+          <text class="match-verdict" :style="{ color: verdictTone.color }">{{ jobMatch.verdict }}</text>
+          <text class="match-sum">硬性要求 {{ jobMatch.summary.met }} / {{ jobMatch.summary.total }} 项满足</text>
+        </view>
+        <view v-for="(item, i) in jobMatch.items" :key="i" class="req-row">
+          <text class="req-badge" :class="item.level === '满足' ? 'badge-ok' : item.level === '部分满足' ? 'badge-part' : 'badge-miss'">
+            {{ item.level }}
+          </text>
+          <view class="req-body">
+            <view class="req-name">{{ item.requirement }}</view>
+            <view v-if="item.evidence" class="req-ev">简历依据：{{ item.evidence }}</view>
+          </view>
+        </view>
       </view>
 
       <!-- 能力雷达图 -->
@@ -394,8 +426,7 @@ onLoad((options) => {
   margin: 24rpx;
   padding: 32rpx;
   background: #fff;
-  border-radius: 24rpx;
-}
+  border-radius: 24rpx;}
 
 .summary-flag {
   display: inline-block;
@@ -591,5 +622,70 @@ onLoad((options) => {
   font-size: 28rpx;
   height: 80rpx;
   line-height: 80rpx;
+}
+
+.match-head {
+  display: flex;
+  align-items: baseline;
+  gap: 16rpx;
+  margin-bottom: 20rpx;
+}
+
+.match-verdict {
+  font-size: 32rpx;
+  font-weight: 600;
+}
+
+.match-sum {
+  font-size: 22rpx;
+  color: #969799;
+}
+
+.req-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 14rpx;
+  padding: 14rpx 0;
+  border-top: 1rpx solid #f2f3f5;
+}
+
+.req-badge {
+  flex-shrink: 0;
+  font-size: 20rpx;
+  padding: 2rpx 12rpx;
+  border-radius: 8rpx;
+  margin-top: 2rpx;
+}
+
+.badge-ok {
+  color: #07c160;
+  background: #f2fbf4;
+}
+
+.badge-part {
+  color: #ff8f1f;
+  background: #fff7e8;
+}
+
+.badge-miss {
+  color: #ee0a24;
+  background: #fff1f0;
+}
+
+.req-body {
+  flex: 1;
+}
+
+.req-name {
+  font-size: 26rpx;
+  color: #323233;
+  line-height: 1.5;
+}
+
+.req-ev {
+  margin-top: 6rpx;
+  font-size: 22rpx;
+  color: #969799;
+  line-height: 1.5;
 }
 </style>

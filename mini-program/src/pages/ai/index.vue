@@ -1,6 +1,6 @@
 <script setup>
-import { computed, onMounted, ref } from 'vue'
-import { chatWithAI, resetSession } from '../../utils/api'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { chatWithAI, endInterview, resetSession } from '../../utils/api'
 
 // 岗位画像由解析页写入 storage；兜底取「目标岗位」
 let profile = null
@@ -10,6 +10,7 @@ try {
   profile = null
 }
 const position = (profile && profile.position) || '目标岗位'
+const hasProfile = !!profile
 
 // 会话 id：解析时生成，保证解析、面试、报告三段数据打通
 const SESSION_KEY = 'interview_session_id'
@@ -32,6 +33,146 @@ const progress = ref(
     ? JSON.parse(savedProgress)
     : { index: -1, total: 0, type: '', stage: '', finished: false },
 )
+
+// ============ 限时双模式（参数由后端 /interview/start 下发，前端不写死） ============
+const interviewMode = uni.getStorageSync('interview_mode') || 'training'
+let timingCfg = {}
+try {
+  timingCfg = JSON.parse(uni.getStorageSync('interview_timing') || '{}') || {}
+} catch {
+  timingCfg = {}
+}
+const limitEnabled = interviewMode === 'real' && Number(timingCfg.answerSec) > 0
+const answerLimitSec = Number(timingCfg.answerSec) || 120
+const followLimitSec = Number(timingCfg.followUpSec) || 60
+const totalLimitSec = Number(timingCfg.totalSec) || 0
+const prepareLimitSec = Number(timingCfg.prepareSec) || 0
+
+const remainSec = ref(0)
+const timerRunning = ref(false)
+let tickTimer = null
+
+// 整场：存截止时间戳，切页面回来、杀进程重进都不会重置
+const DEADLINE_KEY = 'interview_deadline'
+const sessionRemain = ref(0)
+const sessionRunning = ref(false)
+const sessionExpired = ref(false)
+let sessionTimer = null
+
+// 准备阶段
+const prepareRemain = ref(0)
+const preparing = ref(false)
+let prepareTimer = null
+
+const fmt = (sec) => {
+  const s = Math.max(0, Number(sec) || 0)
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
+}
+
+const stopTimer = () => {
+  if (tickTimer) {
+    clearInterval(tickTimer)
+    tickTimer = null
+  }
+  timerRunning.value = false
+}
+
+const startTimer = (seconds) => {
+  stopTimer()
+  if (!seconds || seconds <= 0 || progress.value.finished || sessionExpired.value) return
+  remainSec.value = Number(seconds)
+  timerRunning.value = true
+  tickTimer = setInterval(() => {
+    remainSec.value -= 1
+    if (remainSec.value <= 0) {
+      stopTimer()
+      autoSubmit()
+    }
+  }, 1000)
+}
+
+// 超时自动提交：有内容原样交，没内容交占位说明，保证流程能进下一题
+const autoSubmit = () => {
+  if (sending.value || progress.value.finished || sessionExpired.value) return
+  if (!inputText.value.trim()) inputText.value = '（本题超时，未作答，跳过）'
+  uni.showToast({ title: '作答超时，已自动提交', icon: 'none' })
+  sendMessage()
+}
+
+const stopSessionTimer = () => {
+  if (sessionTimer) {
+    clearInterval(sessionTimer)
+    sessionTimer = null
+  }
+  sessionRunning.value = false
+}
+
+const startSessionTimer = () => {
+  if (!limitEnabled || totalLimitSec <= 0 || progress.value.finished || sessionExpired.value) return
+  let deadline = Number(uni.getStorageSync(DEADLINE_KEY) || 0)
+  if (!deadline || deadline < Date.now() - totalLimitSec * 1000) {
+    deadline = Date.now() + totalLimitSec * 1000
+    uni.setStorageSync(DEADLINE_KEY, String(deadline))
+  }
+  const tick = () => {
+    sessionRemain.value = Math.max(0, Math.round((deadline - Date.now()) / 1000))
+    if (sessionRemain.value <= 0) endSessionNow()
+  }
+  stopSessionTimer()
+  tick()
+  if (sessionRemain.value <= 0) return
+  sessionRunning.value = true
+  sessionTimer = setInterval(tick, 1000)
+}
+
+// 整场到点：置已结束 + 通知后端落 finished，避免「已结束」和继续出题并存
+const endSessionNow = async () => {
+  if (sessionExpired.value) return
+  sessionExpired.value = true
+  stopTimer()
+  stopSessionTimer()
+  stopPrepare()
+  remainSec.value = 0
+  sessionRemain.value = 0
+  progress.value = { ...progress.value, finished: true }
+  persistProgress()
+  uni.removeStorageSync(DEADLINE_KEY)
+  try {
+    await endInterview(sessionId.value)
+  } catch {
+    // 后端不可用也先把前端收尾，报告页会提示重试
+  }
+  addMessage('ai', '面试已结束 · 共 ' + (progress.value.total || '若干') + ' 题\n时间到，请查看评估报告')
+}
+
+const stopPrepare = () => {
+  if (prepareTimer) {
+    clearInterval(prepareTimer)
+    prepareTimer = null
+  }
+  preparing.value = false
+}
+
+// 准备结束 / 被跳过 → 自动向面试官要第一题，用户不用先打字
+const beginInterview = () => {
+  stopPrepare()
+  prepareRemain.value = 0
+  if (progress.value.index >= 0 || sending.value || sessionExpired.value) return
+  sendMessage({ silent: true, text: '准备好了，开始吧' })
+}
+
+const startPrepare = (seconds) => {
+  if (!limitEnabled || !(seconds > 0)) {
+    beginInterview()
+    return
+  }
+  prepareRemain.value = Number(seconds)
+  preparing.value = true
+  prepareTimer = setInterval(() => {
+    prepareRemain.value -= 1
+    if (prepareRemain.value <= 0) beginInterview()
+  }, 1000)
+}
 
 const inputText = ref('')
 const sending = ref(false)
@@ -129,9 +270,10 @@ const addMessage = (role, content, loading = false) => {
   persistMessages()
 }
 
-const sendMessage = async () => {
-  const text = inputText.value.trim()
-  if (!text || sending.value || progress.value.finished) return
+const sendMessage = async (opts = {}) => {
+  const silent = opts.silent === true
+  const text = String(opts.text || inputText.value || '').trim()
+  if (!text || sending.value || progress.value.finished || sessionExpired.value) return
 
   // 文字输入：记录思考时长与字数；语速待语音接入
   const metric = {
@@ -142,25 +284,31 @@ const sendMessage = async () => {
   }
   saveMetric(metric)
 
-  addMessage('user', text)
+  if (!silent) addMessage('user', text)
   inputText.value = ''
   sending.value = true
+  stopTimer()
   messages.value.push({ id: ++msgId, role: 'ai', content: '正在思考中...', loading: true })
   persistMessages()
 
   try {
     const res = await chatWithAI({ sessionId: sessionId.value, message: text })
     messages.value.pop()
+    const finished = res.finished || sessionExpired.value
     progress.value = {
       index: res.index,
       total: res.total,
       type: res.type,
       stage: res.stage,
-      finished: res.finished,
+      finished,
     }
     persistProgress()
     addMessage('ai', res.content)
-    questionAt = res.finished ? 0 : Date.now()
+    questionAt = finished ? 0 : Date.now()
+    if (!finished) {
+      if (limitEnabled) startTimer(res.type === '追问' ? followLimitSec : answerLimitSec)
+      startSessionTimer()
+    }
   } catch (error) {
     messages.value.pop()
     addMessage('ai', error.message || 'AI 服务暂时不可用，请稍后再试~')
@@ -190,17 +338,40 @@ const clearHistory = () => {
       messages.value = []
       uni.removeStorageSync(STORAGE_KEY)
       uni.removeStorageSync(METRICS_KEY)
+      uni.removeStorageSync(DEADLINE_KEY)
       progress.value = { index: -1, total: 0, type: '', stage: '', finished: false }
       uni.removeStorageSync(PROGRESS_KEY)
       questionAt = 0
+      sessionExpired.value = false
+      stopTimer()
+      stopSessionTimer()
       addMessage('ai', WELCOME)
       uni.showToast({ title: '已重新开始', icon: 'success' })
+      startPrepare(prepareLimitSec)
     },
   })
 }
 
 onMounted(() => {
   if (messages.value.length === 0) addMessage('ai', WELCOME)
+
+  if (!progress.value.finished) {
+    if (progress.value.index < 0) {
+      // 刚进来、还没开题：真实模式给一段准备时间，到点自动开题；训练模式直接开题
+      // 没解析过简历（直接点 tab 进来）不自动开题，避免打到不存在的会话
+      if (hasProfile) startPrepare(prepareLimitSec)
+    } else {
+      // 从别处切回来：整场接着计时，本题重新给一轮
+      startSessionTimer()
+      if (limitEnabled) startTimer(answerLimitSec)
+    }
+  }
+})
+
+onUnmounted(() => {
+  stopTimer()
+  stopSessionTimer()
+  stopPrepare()
 })
 </script>
 
@@ -227,6 +398,19 @@ onMounted(() => {
       <view class="progress-track">
         <view class="progress-fill" :style="{ width: progressPercent + '%', background: progress.finished ? '#07c160' : '#1989fa' }"></view>
       </view>
+    </view>
+
+    <!-- 真实模式倒计时：训练模式不渲染 -->
+    <view v-if="limitEnabled && (timerRunning || sessionRunning || sessionExpired)" class="timer-bar" :class="{ danger: remainSec <= 10 || sessionRemain <= 60 }">
+      <text class="timer-text">本题剩余 {{ fmt(remainSec) }}</text>
+      <text v-if="sessionRunning" class="timer-session">整场 {{ fmt(sessionRemain) }}</text>
+      <text class="timer-tip">超时自动提交</text>
+    </view>
+
+    <!-- 开考前准备：可提前开始 -->
+    <view v-if="preparing" class="prepare-bar">
+      <text class="prepare-text">准备中 {{ prepareRemain }} 秒后开始，可先看一遍简历</text>
+      <button size="mini" class="btn-prepare" @click="beginInterview">准备好了</button>
     </view>
 
     <!-- 消息 -->
@@ -365,6 +549,57 @@ onMounted(() => {
   height: 100%;
   border-radius: 8rpx;
   transition: width 0.3s;
+}
+
+.timer-bar {
+  display: flex;
+  align-items: center;
+  gap: 20rpx;
+  padding: 12rpx 32rpx;
+  background: #f2f8ff;
+  color: #1989fa;
+  font-size: 24rpx;
+  flex-shrink: 0;
+}
+
+.timer-bar.danger {
+  background: #fff1f0;
+  color: #ee0a24;
+}
+
+.timer-session {
+  opacity: 0.85;
+}
+
+.timer-tip {
+  margin-left: auto;
+  font-size: 20rpx;
+  color: #969799;
+}
+
+.prepare-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16rpx;
+  padding: 16rpx 32rpx;
+  background: #f2f8ff;
+  flex-shrink: 0;
+}
+
+.prepare-text {
+  font-size: 22rpx;
+  color: #1989fa;
+}
+
+.btn-prepare {
+  background: #1989fa;
+  color: #fff;
+  font-size: 22rpx;
+  border-radius: 12rpx;
+  padding: 0 20rpx;
+  line-height: 52rpx;
+  height: 52rpx;
 }
 
 .message-list {

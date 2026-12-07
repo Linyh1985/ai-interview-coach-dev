@@ -6,9 +6,13 @@ import { getUser, logout } from '../../utils/auth'
 const user = getUser()
 const userName = (user && (user.nickname || user.username)) || '同学'
 
-// 表单：目标岗位 + 简历简述
-const formData = reactive({ position: '', resume: '' })
+// 表单：目标岗位 + 简历简述 + 岗位 JD（可选）
+const formData = reactive({ position: '', resume: '', jd: '' })
 const loading = ref(false)
+// 面试官：tech 技术面 / hr HR 面
+const persona = ref('tech')
+// 面试模式：training 不限时 / real 每题限时 + 整场封顶
+const mode = ref('training')
 // PDF 上传中
 const uploading = ref(false)
 
@@ -46,6 +50,8 @@ const profile = ref(null)
 const bankMeta = ref({})
 const total = ref(0)
 const preview = ref([])
+// JD 结构化结果（贴了 JD 才有）
+const jdProfile = ref(null)
 
 const goHistory = () => {
   uni.navigateTo({ url: '/pages/history/index' })
@@ -68,6 +74,7 @@ const onLogout = () => {
 const handleAnalyze = async () => {
   const position = formData.position.trim()
   const resume = formData.resume.trim()
+  const jd = formData.jd.trim()
 
   if (!position || !resume) {
     uni.showToast({ title: '请填写岗位和简历', icon: 'none' })
@@ -76,19 +83,24 @@ const handleAnalyze = async () => {
 
   loading.value = true
   try {
-    const res = await analyzeResume({ position, resume })
+    const res = await analyzeResume({ position, resume, jd, persona: persona.value, mode: mode.value })
     profile.value = res.profile
     bankMeta.value = res.bankMeta || {}
     total.value = res.total || 0
     preview.value = res.preview || []
+    jdProfile.value = res.jd || null
 
     // 供面试页与报告页复用
     uni.setStorageSync('interview_session_id', res.sessionId)
     uni.setStorageSync('interview_profile', JSON.stringify(res.profile))
-    // 重新解析相当于开始新一场面试，清掉旧聊天与旧进度
+    // 限时参数由后端下发，前端不写死数字
+    uni.setStorageSync('interview_mode', res.mode || 'training')
+    uni.setStorageSync('interview_timing', JSON.stringify(res.timing || {}))
+    // 重新解析相当于开始新一场面试，清掉旧聊天、旧进度与旧截止时间
     uni.removeStorageSync('interview_chat_history')
     uni.removeStorageSync('interview_progress')
-    uni.showToast({ title: '岗位画像已生成', icon: 'success' })
+    uni.removeStorageSync('interview_deadline')
+    uni.showToast({ title: jdProfile.value ? '画像与 JD 要求已生成' : '岗位画像已生成', icon: 'success' })
   } catch (error) {
     uni.showToast({ title: error.message || '简历解析失败，请稍后重试', icon: 'none' })
   } finally {
@@ -144,11 +156,62 @@ const startInterview = () => {
       />
       <view class="char-count">{{ formData.resume.length }}/500</view>
 
+      <textarea
+        v-model="formData.jd"
+        class="field field-textarea field-jd"
+        placeholder="粘贴岗位 JD（可选）：贴上后会按 JD 要求定向出题，简历没写的能力会被重点追问"
+        maxlength="1200"
+        :show-confirm-bar="false"
+      />
+      <view class="char-count">{{ formData.jd.length }}/1200</view>
+
+      <view class="opt-row">
+        <text class="opt-label">面试官</text>
+        <view class="seg">
+          <view class="seg-item" :class="{ active: persona === 'tech' }" @click="persona = 'tech'">技术面</view>
+          <view class="seg-item" :class="{ active: persona === 'hr' }" @click="persona = 'hr'">HR 面</view>
+        </view>
+      </view>
+
+      <view class="opt-row">
+        <text class="opt-label">面试模式</text>
+        <view class="seg">
+          <view class="seg-item" :class="{ active: mode === 'training' }" @click="mode = 'training'">训练不限时</view>
+          <view class="seg-item" :class="{ active: mode === 'real' }" @click="mode = 'real'">真实限时</view>
+        </view>
+      </view>
+      <view class="opt-tip">{{ mode === 'real' ? '每题限时作答，整场封顶，到点自动收尾出报告' : '不限时，适合第一次练，答完再想也没关系' }}</view>
+
       <view class="submit-wrap">
         <button class="btn-primary" :loading="loading" :disabled="loading" @click="handleAnalyze">
           {{ profile ? '重新解析简历' : '解析简历并生成题库' }}
         </button>
       </view>
+    </view>
+
+    <!-- 已识别的 JD 要求 -->
+    <view v-if="jdProfile" class="card">
+      <view class="card-title">
+        <view class="title-bar"></view>
+        <view class="title-text">JD 已识别</view>
+        <view class="title-bar"></view>
+      </view>
+      <view class="row">
+        <text class="row-label">岗位</text>
+        <text class="row-value">{{ jdProfile.role || profile.position }}</text>
+      </view>
+      <view class="sub-title">硬性要求（出题优先覆盖，简历没写的会重点追问）</view>
+      <view v-for="(item, i) in jdProfile.must" :key="'m' + i" class="req-item">
+        <text class="req-tag req-must">必须</text>
+        <text class="req-text">{{ item }}</text>
+      </view>
+      <template v-if="jdProfile.nice && jdProfile.nice.length">
+        <view class="sub-title">加分项</view>
+        <view v-for="(item, i) in jdProfile.nice" :key="'n' + i" class="req-item">
+          <text class="req-tag req-nice">加分</text>
+          <text class="req-text">{{ item }}</text>
+        </view>
+      </template>
     </view>
 
     <!-- 岗位画像 -->
@@ -301,6 +364,82 @@ const startInterview = () => {
   padding: 20rpx 24rpx;
   min-height: 180rpx;
   line-height: 1.6;
+}
+
+.field-jd {
+  min-height: 140rpx;
+  margin-top: 24rpx;
+}
+
+.opt-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 24rpx;
+}
+
+.opt-label {
+  font-size: 26rpx;
+  color: #646566;
+}
+
+.seg {
+  display: flex;
+  background: #f2f3f5;
+  border-radius: 12rpx;
+  padding: 4rpx;
+}
+
+.seg-item {
+  padding: 8rpx 20rpx;
+  font-size: 24rpx;
+  color: #646566;
+  border-radius: 10rpx;
+}
+
+.seg-item.active {
+  background: #fff;
+  color: #1989fa;
+  font-weight: 600;
+}
+
+.opt-tip {
+  margin-top: 12rpx;
+  font-size: 22rpx;
+  color: #c8c9cc;
+  text-align: right;
+}
+
+.req-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 12rpx;
+  margin-bottom: 12rpx;
+}
+
+.req-tag {
+  flex-shrink: 0;
+  font-size: 20rpx;
+  padding: 2rpx 10rpx;
+  border-radius: 8rpx;
+  margin-top: 4rpx;
+}
+
+.req-must {
+  color: #ee0a24;
+  background: #fff1f0;
+}
+
+.req-nice {
+  color: #1989fa;
+  background: #f2f8ff;
+}
+
+.req-text {
+  flex: 1;
+  font-size: 24rpx;
+  line-height: 1.6;
+  color: #646566;
 }
 
 .char-count {
