@@ -1,7 +1,7 @@
 {
-    "name" : "AI模拟面试教练",
+    "name" : "面试有据",
     "appid" : "wx0536b66dd2c466b1",
-    "description" : "AI 模拟面试教练小程序",
+    "description" : "面试有据小程序",
     "versionName" : "1.0.0",
     "versionCode" : "100",
     "transformPx" : false,

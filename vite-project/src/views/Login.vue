@@ -52,7 +52,7 @@ const onWechatLogin = async () => {
       <div class="login-badge">
         <van-icon name="chat-o" />
       </div>
-      <div class="login-title">AI 模拟面试教练</div>
+      <div class="login-title">面试有据</div>
       <div class="login-sub">{{ mode === 'login' ? '登录后开始你的模拟面试' : '注册一个新账号' }}</div>
     </div>
 

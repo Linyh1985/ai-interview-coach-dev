@@ -7,6 +7,7 @@ import { RadarComponent, TooltipComponent } from 'echarts/components'
 import { CanvasRenderer } from 'echarts/renderers'
 import { fetchReport, fetchReportReviews, getSessionDetail } from '../utils/ai'
 import { drawShareCard } from '../utils/shareCard'
+import { drawReportLongImage } from '../utils/reportImage'
 import { showToast } from 'vant'
 
 // 按需引入：只打包雷达图需要的模块，避免整包 echarts（约 1MB）
@@ -213,8 +214,102 @@ const behaviorComment = computed(() => {
   return `${parts.join('；')}。`
 })
 
+// ----------------------------------------------------------------------
+// 导出：手机端 window.print() 经常静默失败（微信内置浏览器直接禁掉打印），
+// 所以给出两条路——PDF 预览（能打印就存 PDF），失败就退到长图（一定能存相册）。
+// ----------------------------------------------------------------------
+const isWechat = () => /MicroMessenger/i.test(navigator.userAgent || '')
+const isMobile = () => /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '')
+
+const exportSheet = ref(false)
+const exportActions = [
+  {
+    name: 'PDF 报告（打印 / 另存为 PDF）',
+    subname: '在打印窗口里选「存储为 PDF」',
+    key: 'pdf',
+  },
+  {
+    name: '长图（保存到相册）',
+    subname: '整份报告拼成一张竖图，微信里也能存',
+    key: 'image',
+  },
+]
+
 const exportReport = () => {
+  exportSheet.value = true
+}
+
+const onExportSelect = (action) => {
+  exportSheet.value = false
+  if (!action || !action.key) return
+  if (action.key === 'pdf') exportPdf()
+  else exportLongImage()
+}
+
+const exportPdf = () => {
+  // 微信内置浏览器没有打印能力，点了也只会静默无反应，提前说清楚
+  if (isWechat()) {
+    showToast('微信内无法打印，请点右上角「在浏览器打开」，或改用长图')
+    return
+  }
+  if (isMobile()) showToast('在弹出的打印窗口里选「存储为 PDF」')
   window.print()
+}
+
+// 长图：纯 Canvas 现画，不依赖第三方截图库，导出即 PNG
+const longImg = ref('')
+const longImgOpen = ref(false)
+const buildingImg = ref(false)
+
+const buildLongImage = () => {
+  const r = report.value || {}
+  return drawReportLongImage({
+    brand: '模拟面试评估报告',
+    position: r.position,
+    answered: r.answered,
+    total: r.total,
+    finished: r.finished,
+    summary: r.summary,
+    scores: r.scores || [],
+    jobMatch: jobMatch.value,
+    weaknesses: r.weaknesses || [],
+    plan: r.plan || [],
+    reviews: reviewList.value || [],
+    behavior: behavior.value,
+    behaviorComment: behaviorComment.value,
+  })
+}
+
+const exportLongImage = async () => {
+  if (buildingImg.value) return
+  buildingImg.value = true
+  showToast({ message: '正在生成长图…', duration: 1200 })
+  try {
+    // 让 toast 先渲染出来，再同步画图，避免界面像卡住
+    await new Promise((resolve) => setTimeout(resolve, 30))
+    longImg.value = buildLongImage()
+    longImgOpen.value = true
+  } catch (e) {
+    showToast(e && e.message ? e.message : '长图生成失败，请稍后重试')
+  } finally {
+    buildingImg.value = false
+  }
+}
+
+// 保存：桌面/安卓走 a[download]；iOS Safari 会忽略 download，降级为长按保存
+const downloadImage = () => {
+  if (!longImg.value) return
+  try {
+    const a = document.createElement('a')
+    a.href = longImg.value
+    a.download = `面试报告-${Date.now()}.png`
+    document.body.appendChild(a)
+    a.click()
+    document.body.removeChild(a)
+    showToast('已保存，可到相册或下载目录查看')
+  } catch (e) {
+    showToast('保存失败，请长按图片手动保存')
+  }
 }
 
 // ----------------------------------------------------------------------
@@ -266,7 +361,7 @@ const shareText = computed(() => {
   if (shareAvg.value > 0) parts[0] = `${r.position}｜综合 ${shareAvg.value} 分`
   if (m) parts.push(`${m.verdict}（硬性要求 ${m.summary.met}/${m.summary.total} 项满足）`)
   if (r.summary && !/暂未生成/.test(r.summary)) parts.push(r.summary.replace(/[。；;]\s*$/, ''))
-  parts.push('用 AI 模拟面试教练练的')
+  parts.push('用面试有据练的')
   return parts.join('，')
 })
 
@@ -655,9 +750,39 @@ onBeforeUnmount(() => {
 
       <!-- 导出 -->
       <div class="footer print-hide">
-        <van-button block type="primary" @click="exportReport">导出 PDF 报告</van-button>
+        <van-button block type="primary" :loading="buildingImg" @click="exportReport">
+          导出报告
+        </van-button>
+        <div class="footer-tip">可导出 PDF，也可以存成一张长图</div>
       </div>
     </template>
+
+    <!-- 导出方式：PDF 预览 / 长图 -->
+    <van-action-sheet
+      v-model:show="exportSheet"
+      :actions="exportActions"
+      cancel-text="取消"
+      close-on-click-action
+      @select="onExportSelect"
+    />
+
+    <!-- 长图预览：微信 / iOS 里下载常被拦，这里给「长按保存」兜底 -->
+    <van-popup v-model:show="longImgOpen" position="bottom" round class="share-popup">
+      <div class="share-panel">
+        <div class="share-head">
+          <span class="share-title">报告长图</span>
+          <van-icon name="cross" @click="longImgOpen = false" />
+        </div>
+        <div class="share-tip">长按图片可保存到相册；桌面端也可点下面按钮下载</div>
+        <div class="long-img-wrap">
+          <img v-if="longImg" :src="longImg" class="long-img" alt="面试报告长图" />
+        </div>
+        <div class="share-actions">
+          <van-button size="small" plain type="primary" @click="longImgOpen = false">关闭</van-button>
+          <van-button size="small" type="primary" @click="downloadImage">下载图片</van-button>
+        </div>
+      </div>
+    </van-popup>
 
     <!-- 分享图（4.3） -->
     <van-popup v-model:show="shareOpen" position="bottom" round class="share-popup">
@@ -1150,6 +1275,28 @@ onBeforeUnmount(() => {
 
 .footer :deep(.van-button) {
   border-radius: 10px;
+}
+
+.footer-tip {
+  margin-top: 8px;
+  font-size: 12px;
+  color: #969799;
+  text-align: center;
+}
+
+/* 长图预览：限高滚动，避免超长图把弹层撑到屏幕外 */
+.long-img-wrap {
+  max-height: 58vh;
+  margin-top: 12px;
+  overflow-y: auto;
+  border-radius: 12px;
+  background: #f2f3f5;
+  -webkit-overflow-scrolling: touch;
+}
+
+.long-img {
+  display: block;
+  width: 100%;
 }
 
 /* 打印：只保留报告正文 */

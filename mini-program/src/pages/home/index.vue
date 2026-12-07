@@ -124,7 +124,7 @@ const startInterview = () => {
     <view class="header">
       <view class="header-row">
         <view class="header-main">
-          <view class="header-title">AI 模拟面试教练</view>
+          <view class="header-title">面试有据</view>
           <view class="header-sub">你好，{{ userName }} · 解析简历，生成岗位画像与三类题库</view>
         </view>
         <view class="header-actions">

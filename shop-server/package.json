@@ -1,7 +1,7 @@
 {
   "name": "shop-server",
   "version": "1.0.0",
-  "description": "AI 模拟面试教练后端服务：简历解析、RAG 题库检索、多轮状态机对话与评估报告",
+  "description": "面试有据后端服务：简历解析、RAG 题库检索、多轮状态机对话与评估报告",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",

@@ -52,7 +52,7 @@ function notifyWaking() {
     }
   }
   showToast({
-    message: `AI 教练正在唤醒，首次打开约需 ${WAKE_WINDOW} 秒，请稍候…`,
+    message: `面试有据正在唤醒，首次打开约需 ${WAKE_WINDOW} 秒，请稍候…`,
     duration: WAKE_RETRY_DELAY + 1000,
   })
 }

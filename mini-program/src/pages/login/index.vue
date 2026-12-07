@@ -77,7 +77,7 @@ const onSubmit = async () => {
 <template>
   <view class="login-page">
     <view class="login-header">
-      <view class="login-title">AI 模拟面试教练</view>
+      <view class="login-title">面试有据</view>
       <view class="login-sub">{{ mode === 'login' ? '登录后开始你的模拟面试' : '注册一个新账号' }}</view>
     </view>
 

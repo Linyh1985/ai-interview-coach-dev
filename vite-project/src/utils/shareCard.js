@@ -60,7 +60,7 @@ export function drawShareCard({ position = '模拟面试', scores = [], verdict 
 
   ctx.fillStyle = 'rgba(255,255,255,0.86)'
   ctx.font = FONT_SM
-  ctx.fillText('AI 模拟面试教练 · 单场评估', 60, 88)
+  ctx.fillText('面试有据 · 单场评估', 60, 88)
 
   ctx.fillStyle = '#ffffff'
   ctx.font = FONT_TITLE
@@ -143,7 +143,7 @@ export function drawShareCard({ position = '模拟面试', scores = [], verdict 
   // 底部标识
   ctx.fillStyle = '#c8c9cc'
   ctx.font = '400 22px "PingFang SC","Microsoft YaHei",sans-serif'
-  ctx.fillText('由 AI 模拟面试教练生成 · 仅供个人复盘', 60, H - 40)
+  ctx.fillText('由面试有据生成 · 仅供个人复盘', 60, H - 40)
 
   return canvas.toDataURL('image/png')
 }

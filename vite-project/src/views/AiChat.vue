@@ -401,8 +401,9 @@ const createRecognition = () => {
     finalTranscript = ''
     interimTranscript = ''
     inputText.value = text
-    // 按住说话流程不自动发送：先回放确认，避免把误识别的半句话直接发出去
+    // 录音流程不自动发送：先回放确认，避免把误识别的半句话直接发出去
     if (holdMode) {
+      holdTranscript = text
       if (pendingAudio.value) pendingAudio.value.transcript = text
       return
     }
@@ -465,29 +466,56 @@ const toggleVoice = async () => {
 }
 
 // ----------------------------------------------------------------------
-// 按住说话：同时采集音频与识别结果，松手后先回放确认，再决定发送或重录
+// 录音作答：点一下开始，再点一下结束（替代原「按住说话」）
+// 原实现依赖长按手势，手机浏览器会把这个手势据为己有——长按超过 500ms 就弹出
+// 「选择复制 / 标记广告 / 页面内查找」，那是浏览器自身菜单，网页层拦不干净。
+// 改成点击式后，手势链条里没有长按，问题从根上消失；同时保留一层长按拦截
+// （禁选中、禁 iOS 长按菜单、屏蔽 contextmenu），用户习惯性长按也不会把菜单唤出来。
 // ----------------------------------------------------------------------
-let holdRequested = false // 手指是否仍按着，避免权限弹窗期间松手导致麦克风空转
-const startHold = async () => {
+let recordStarting = false // 麦克风授权/启动中的并发保护，防止连点两下开两个录音
+let cancelStart = false // 启动途中再点一次按钮＝取消，别让录音在用户不知情时开始
+let armToken = 0 // 每次启动递增；授权返回时 token 变了说明用户已取消或离开页面
+const MAX_RECORD_SEC = 120 // 兜底：单段最长 2 分钟，避免锁屏后一直录下去
+let autoStopTimer = 0
+const recSeconds = ref(0) // 录音计时，给按钮显示
+let recTick = 0
+let holdTranscript = '' // 录音链路的识别文本，松手后补进回放条
+
+const stopTick = () => {
+  if (recTick) {
+    clearInterval(recTick)
+    recTick = 0
+  }
+}
+
+const clearAutoStop = () => {
+  if (autoStopTimer) {
+    clearTimeout(autoStopTimer)
+    autoStopTimer = 0
+  }
+}
+
+const startRecording = async () => {
   if (recording.value || sendingAudio.value || progress.value.finished) return
   if (!recSupported) {
     showToast('当前浏览器不支持录音上传，请使用语音输入按钮或文字作答')
     return
   }
-  holdRequested = true
-  if (!(await ensureVoiceReady())) {
-    holdRequested = false
-    return
-  }
-  if (!holdRequested) return // 等授权期间已经松手，不再开录
-
-  holdMode = true
-  clearPendingAudio()
-  mediaChunks = []
+  if (recordStarting) return
+  recordStarting = true
+  cancelStart = false
+  armToken += 1
+  const token = armToken
   try {
+    if (!(await ensureVoiceReady())) return
+    if (cancelStart || token !== armToken) return
+    holdMode = true
+    clearPendingAudio()
+    mediaChunks = []
+    holdTranscript = ''
     const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
-    if (!holdRequested) {
-      // 松手早于授权返回：立刻释放麦克风，不留后台录音
+    if (token !== armToken || cancelStart) {
+      // 授权期间用户已取消或离开页面：立刻释放麦克风，不留后台录音
       stream.getTracks().forEach((t) => t.stop())
       return
     }
@@ -501,16 +529,33 @@ const startHold = async () => {
     mediaRecorder.start()
     recordStartAt = Date.now()
     recording.value = true
+    recSeconds.value = 0
+    const t0 = recordStartAt
+    stopTick()
+    recTick = setInterval(() => {
+      recSeconds.value = Math.floor((Date.now() - t0) / 1000)
+    }, 500)
     startRecognition()
+
+    clearAutoStop()
+    autoStopTimer = setTimeout(() => {
+      if (recording.value) {
+        showToast(`单段录音最长 ${MAX_RECORD_SEC} 秒，已自动结束`)
+        stopRecording()
+      }
+    }, MAX_RECORD_SEC * 1000)
   } catch (error) {
     recording.value = false
     holdMode = false
     showToast('录音启动失败，请改用文字输入')
+  } finally {
+    recordStarting = false
   }
 }
 
-const stopHold = () => {
-  holdRequested = false
+const stopRecording = () => {
+  clearAutoStop()
+  stopTick()
   if (!recording.value) return
   recording.value = false
   const duration = Math.max(1, (Date.now() - recordStartAt) / 1000)
@@ -525,15 +570,46 @@ const stopHold = () => {
     const blob = new Blob(mediaChunks, { type: mr.mimeType || 'audio/webm' })
     mediaChunks = []
     if (blob.size < 1024 || duration < 0.8) {
-      showToast('录音太短，请按住说话至少 1 秒')
+      showToast('录音太短，请说完一句再点结束')
       return
     }
     pendingBlob = blob
     if (pendingUrl) URL.revokeObjectURL(pendingUrl)
     pendingUrl = URL.createObjectURL(blob)
-    pendingAudio.value = { url: pendingUrl, duration: Math.round(duration), transcript: '' }
+    pendingAudio.value = {
+      url: pendingUrl,
+      duration: Math.round(duration),
+      // 识别结果可能比录音晚到，这里带上已收到的部分；后续到达的由 onend 补写
+      transcript: holdTranscript || '',
+    }
   }
   mr.stop()
+}
+
+const toggleRecord = () => {
+  if (recording.value) {
+    stopRecording()
+    return
+  }
+  // 还在等麦克风授权：再点一次就当取消，避免「点了没反应，过两秒自己开始录」
+  if (recordStarting) {
+    cancelStart = true
+    return
+  }
+  startRecording()
+}
+
+// 录音计时显示 0:07
+const recClock = computed(() => {
+  const s = recSeconds.value
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
+})
+
+// 兜底拦截：部分国产浏览器会把长按判定成「标记广告 / 页面内查找」，
+// CSS 之外再挂一个捕获阶段的 contextmenu 拦截，尽量把菜单按住不让它冒出来。
+const blockLongPress = (e) => {
+  e.preventDefault()
+  return false
 }
 
 const clearPendingAudio = () => {
@@ -804,6 +880,25 @@ let activeAbort = null
 onUnmounted(() => {
   stopSpeaking()
   stopTimer()
+
+  // 关麦：录音没结束就切页/退出时，麦克风必须释放，否则手机上顶栏一直留着录音标志
+  armToken += 1
+  clearAutoStop()
+  stopTick()
+  recording.value = false
+  const mr = mediaRecorder
+  mediaRecorder = null
+  if (mr) {
+    mr.onstop = null
+    if (mr.state !== 'inactive') {
+      try { mr.stop() } catch (e) { /* 已停止 */ }
+    }
+    try { mr.stream.getTracks().forEach((t) => t.stop()) } catch (e) { /* 已释放 */ }
+  }
+  if (recognition) {
+    try { recognition.stop() } catch (e) { /* 已停止 */ }
+  }
+
   if (activeAbort) {
     try { activeAbort.abort() } catch (e) { /* 已结束 */ }
     activeAbort = null
@@ -817,7 +912,7 @@ onUnmounted(() => {
     <div class="header">
       <div class="header-left">
         <van-icon name="chat-o" class="header-icon" />
-        <span class="header-title">AI 模拟面试</span>
+        <span class="header-title">面试有据</span>
       </div>
       <div class="header-right">
         <span class="job-tag">{{ position }}</span>
@@ -893,18 +988,24 @@ onUnmounted(() => {
     </div>
 
     <!-- 输入 / 报告入口 -->
+    <div v-if="recording" class="rec-tip">
+      <span class="rec-dot"></span>
+      <span>正在录音 {{ recClock }}，说完点「结束」</span>
+    </div>
     <div v-if="!progress.finished" class="input-bar">
+      <!-- 点击式录音：点一下开录、再点一下结束。长按拦截见 style 里的 record-btn -->
       <van-button
         v-if="recSupported"
-        class="voice-btn hold-btn"
+        class="voice-btn record-btn"
+        :class="{ 'record-btn--live': recording }"
         size="small"
         :type="recording ? 'danger' : 'default'"
-        @pointerdown.prevent="startHold"
-        @pointerup.prevent="stopHold"
-        @pointerleave="stopHold"
-        @pointercancel="stopHold"
+        @click="toggleRecord"
+        @contextmenu="blockLongPress"
+        @selectstart.prevent
+        @dragstart.prevent
       >
-        {{ recording ? '松手结束' : '按住说话' }}
+        {{ recording ? '结束录音' : '点击说话' }}
       </van-button>
       <van-button
         v-else-if="speechSupported && !voiceUnavailable"
@@ -1159,15 +1260,59 @@ onUnmounted(() => {
   border-radius: 50%;
 }
 
-/* 按住说话按钮比圆形图标宽，需要放下四个字 */
-.hold-btn {
+/* 点击式录音按钮：不再使用长按手势，浏览器也就没机会把触摸判成「选文字 / 标记广告」 */
+.record-btn {
   width: auto;
-  min-width: 72px;
+  min-width: 88px;
+  height: 36px;
   padding: 0 10px;
   border-radius: 18px;
   font-size: 12px;
-  touch-action: none;
+  line-height: 1;
+  white-space: nowrap;
+  flex-shrink: 0;
+  /* 长按拦截：禁选中、禁 iOS 长按菜单、去掉点击高亮、关掉双击缩放 */
+  touch-action: manipulation;
   user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* 录音中：呼吸边框，让用户一眼确认还在录 */
+.record-btn--live {
+  animation: rec-pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes rec-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(238, 10, 36, 0.35); }
+  50% { box-shadow: 0 0 0 6px rgba(238, 10, 36, 0); }
+}
+
+/* 录音提示条 */
+.rec-tip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  font-size: 12px;
+  color: #ee0a24;
+  background: #fff1f0;
+  border-top: 1px solid #ffe1e1;
+  flex-shrink: 0;
+}
+
+.rec-dot {
+  width: 8px;
+  height: 8px;
+  background: #ee0a24;
+  border-radius: 50%;
+  animation: rec-blink 1s ease-in-out infinite;
+}
+
+@keyframes rec-blink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.2; }
 }
 
 /* 录音回放条 */

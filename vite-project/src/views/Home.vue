@@ -170,7 +170,7 @@ const startInterview = () => {
     <div class="header">
       <div class="header-row">
         <div>
-          <div class="header-title">AI 模拟面试教练</div>
+          <div class="header-title">面试有据</div>
           <div class="header-sub">你好，{{ userName }} · 按岗位 JD 出题，按简历追问</div>
         </div>
         <div class="header-actions">

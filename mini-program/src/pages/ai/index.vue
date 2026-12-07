@@ -380,7 +380,7 @@ onUnmounted(() => {
     <!-- 顶部 -->
     <view class="header">
       <view class="header-left">
-        <text class="header-title">AI 模拟面试</text>
+        <text class="header-title">面试有据</text>
       </view>
       <view class="header-right">
         <text class="job-tag">{{ position }}</text>
