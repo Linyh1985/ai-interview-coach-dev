@@ -1,6 +1,6 @@
 <script setup>
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router'
 import { chatWithAIStream, endInterview, resetSession, transcribeAudio } from '../utils/ai'
 import { showConfirmDialog, showToast } from 'vant'
 
@@ -42,6 +42,24 @@ const progress = ref(
 const inputText = ref('')
 const sending = ref(false)
 const messageList = ref(null)
+const inputEl = ref(null)
+const DRAFT_KEY = 'interview_answer_draft'
+
+// 输入框自适应高度：1 行起步、最多 5 行左右，再长就在框内滚动，避免占满屏幕
+const autoGrow = () => {
+  const el = inputEl.value
+  if (!el) return
+  el.style.height = '36px'
+  el.style.height = `${Math.min(110, Math.max(36, el.scrollHeight))}px`
+}
+
+// 草稿按会话隔离：切页、误触底部导航都不会把已输入的内容弄丢
+try {
+  const saved = JSON.parse(localStorage.getItem(DRAFT_KEY) || 'null')
+  if (saved && saved.sid === sessionId.value && saved.text) inputText.value = saved.text
+} catch (e) {
+  // 草稿损坏就当没有
+}
 
 // ----------------------------------------------------------------------
 // 限时模式（阶段五 5.4）
@@ -382,6 +400,12 @@ const scheduleRestart = () => {
   recRestartTimer = setTimeout(() => {
     recRestartTimer = 0
     if (recSoftStop || !recording.value) return
+    // 换实例前先把上一段还没定稿的临时结果并入定稿：否则新实例的结果会把它覆盖，
+    // 表现就是「每 60 秒断一次、断点前后的半句丢掉」
+    if (interimTranscript) {
+      finalTranscript += interimTranscript
+      interimTranscript = ''
+    }
     recRestartCount += 1
     try {
       recognition = createRecognition()
@@ -772,6 +796,40 @@ watch(
   { deep: true },
 )
 
+// 输入内容实时落草稿 + 每次变化后重算输入框高度
+watch(inputText, (val) => {
+  if (val && val.trim()) {
+    localStorage.setItem(DRAFT_KEY, JSON.stringify({ sid: sessionId.value, text: val }))
+  } else {
+    localStorage.removeItem(DRAFT_KEY)
+  }
+  nextTick(autoGrow)
+})
+
+// 误触底部「开考」会直接路由跳走：有草稿 / 正在录音 / 正在生成时先确认，
+// 草稿已自动保存，确认离开也不会丢内容
+onBeforeRouteLeave(async (to, from, next) => {
+  const busy = sending.value || recording.value
+  if (!inputText.value.trim() && !busy) {
+    next()
+    return
+  }
+  try {
+    await showConfirmDialog({
+      title: '还没发送',
+      message: busy
+        ? '这一题的作答还在进行，离开会中断当前流程（已输入内容会保存为草稿），确定离开吗？'
+        : '输入框里还有内容，离开后会保存为草稿，确定离开吗？',
+      confirmButtonText: '离开',
+      cancelButtonText: '继续作答',
+    })
+    if (recording.value) stopRecording()
+    next()
+  } catch (e) {
+    next(false)
+  }
+})
+
 let msgId = 0
 const addMessage = (role, content) => {
   messages.value.push({ id: ++msgId, role, content })
@@ -832,9 +890,22 @@ const sendMessage = async (opts = {}) => {
   messages.value.push({ id: ++msgId, role: 'ai', content: '', loading: true })
   nextTick(scrollToBottom)
 
+  // 看门狗定时器放在 try 外，finally 里才能清掉
+  let idleTimer = 0
   try {
-    // 本轮流式请求的控制器：离开页面时中止，避免连接一直占着线上实例
-    activeAbort = new AbortController()
+    // 本轮流式请求的控制器：离开页面或点「停止」时中止，避免连接一直占着线上实例
+    const ctrl = new AbortController()
+    activeAbort = ctrl
+    // 看门狗：45 秒没有任何增量就主动收尾。否则请求一直挂着、sending 永远是 true，
+    // 输入框看着还在，点发送却没反应——用户感知就是「对话框锁死」。
+    const touchIdle = () => {
+      if (idleTimer) clearTimeout(idleTimer)
+      idleTimer = setTimeout(() => {
+        showToast('响应超时，已停止等待，可以重新发送')
+        try { ctrl.abort() } catch (e) { /* 已结束 */ }
+      }, 45000)
+    }
+    touchIdle()
     const res = await chatWithAIStream(
       {
         sessionId: sessionId.value,
@@ -853,6 +924,7 @@ const sendMessage = async (opts = {}) => {
       {
         // 进度条随决策结果同步，不等正文结束
         onMeta: (meta) => {
+          touchIdle()
           progress.value = {
             index: meta.index,
             total: meta.total,
@@ -862,12 +934,13 @@ const sendMessage = async (opts = {}) => {
           }
         },
         onDelta: (piece, full) => {
+          touchIdle()
           messages.value[aiIndex].content = full
           messages.value[aiIndex].loading = false
           scrollSoon()
         },
       },
-      { signal: activeAbort.signal },
+      { signal: ctrl.signal },
     )
     messages.value[aiIndex].content = res.content
     messages.value[aiIndex].loading = false
@@ -903,9 +976,21 @@ const sendMessage = async (opts = {}) => {
     // 请求失败不没收作答机会：重新起表，让候选人可以再发一次
     startTimer(answerLimitSec)
   } finally {
+    if (idleTimer) clearTimeout(idleTimer)
     sending.value = false
     nextTick(scrollToBottom)
   }
+}
+
+// 用户主动停止生成：中止流式请求，已收到的内容保留
+const stopSending = () => {
+  if (!sending.value) return
+  try {
+    if (activeAbort) activeAbort.abort()
+  } catch (e) {
+    // 已结束
+  }
+  showToast('已停止生成')
 }
 
 const goReport = () => router.push('/report')
@@ -942,6 +1027,9 @@ const clearHistory = () => {
 
 onMounted(() => {
   if (messages.value.length === 0) addMessage('ai', WELCOME)
+
+  // 恢复草稿后按内容把输入框撑到合适高度
+  nextTick(autoGrow)
 
   if (!progress.value.finished) {
     if (progress.value.index < 0) {
@@ -1082,6 +1170,7 @@ onUnmounted(() => {
       <span class="rec-dot"></span>
       <span>正在录音 {{ recClock }}，说完点「结束」</span>
     </div>
+    <div v-if="recording" class="rec-subtip">一次说 30～60 秒最稳；说到一半可先点「结束」再续录，识别文字会实时出现在输入框里，可手动补改。</div>
     <div v-if="!progress.finished" class="input-bar">
       <!-- 点击式录音：点一下开录、再点一下结束。长按拦截见 style 里的 record-btn -->
       <van-button
@@ -1105,16 +1194,17 @@ onUnmounted(() => {
         :icon="listening ? 'pause-circle-o' : 'volume-o'"
         @click="toggleVoice"
       />
-      <input
+      <textarea
+        ref="inputEl"
         v-model="inputText"
         class="msg-input"
-        type="text"
-        :placeholder="listening ? '正在聆听，请说话...' : '输入你的回答...'"
-        @keyup.enter="sendMessage"
-      />
-      <van-button type="primary" size="small" :loading="sending" @click="sendMessage">
-        发送
-      </van-button>
+        rows="1"
+        :placeholder="listening ? '正在聆听，请说话...' : '输入你的回答，Enter 发送、Shift+Enter 换行'"
+        @input="autoGrow"
+        @keydown.enter.exact.prevent="sendMessage"
+      ></textarea>
+      <van-button v-if="sending" type="danger" size="small" @click="stopSending">停止</van-button>
+      <van-button v-else type="primary" size="small" @click="sendMessage">发送</van-button>
     </div>
 
     <div v-else class="footer-bar">
@@ -1380,6 +1470,15 @@ onUnmounted(() => {
 }
 
 /* 录音提示条 */
+.rec-subtip {
+  padding: 6px 12px 8px;
+  font-size: 11px;
+  line-height: 16px;
+  color: #969799;
+  background: #fff1f0;
+  border-top: 1px dashed #ffd6d6;
+}
+
 .rec-tip {
   display: flex;
   align-items: center;
@@ -1436,13 +1535,21 @@ onUnmounted(() => {
 
 .msg-input {
   flex: 1;
+  /* 关键：不让输入框按内容把父容器撑宽，否则长文本会把「发送」按钮顶出屏幕 */
+  min-width: 0;
+  width: 0;
   height: 36px;
-  padding: 0 12px;
+  max-height: 110px;
+  padding: 8px 12px;
   font-size: 14px;
+  line-height: 20px;
+  font-family: inherit;
   background: #f7f8fa;
   border: 1px solid #dcdee0;
   border-radius: 18px;
   outline: none;
+  resize: none;
+  overflow-y: auto;
 }
 
 .msg-input:focus {
@@ -1463,5 +1570,8 @@ onUnmounted(() => {
 
 .input-bar :deep(.van-button) {
   border-radius: 18px;
+  min-width: 56px;
+  height: 36px;
+  flex-shrink: 0;
 }
 </style>
