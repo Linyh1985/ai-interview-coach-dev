@@ -129,7 +129,8 @@ function scoreQuantification(resumeText) {
   const denominator = Math.max(1, entitySentences.length)
   const ratio = quantified.length / denominator
   // 双口径：既要看量化条数（绝对量），也要看量化句在经历句里的占比（密度）
-  const score = clamp(Math.round(60 * Math.min(1, occurrences / 5) + 40 * Math.min(1, ratio / 0.3)), 0, 100)
+  // 密度阈值取 0.6：一半经历句没数字时不该给满分，否则会出现「100 分但证据里还列着未量化句子」的自相矛盾
+  const score = clamp(Math.round(60 * Math.min(1, occurrences / 5) + 40 * Math.min(1, ratio / 0.6)), 0, 100)
   const evidence = []
   if (quantified.length) {
     evidence.push(`已量化 ${quantified.length} 句，例：${quantified[0].slice(0, 40)}`)
