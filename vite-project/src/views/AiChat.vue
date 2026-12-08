@@ -259,6 +259,15 @@ const micChecked = ref(false) // 是否已成功探测过麦克风
 let recognition = null
 const listening = ref(false)
 
+// 连续识别状态：人说话本来就会停顿，但浏览器一停就收工。
+// 这里靠「自动接续」在浏览器自己 onend 之后重建实例继续录，文本持续累加。
+let recSoftStop = false // 用户已点「结束录音」：不再自动接续
+let recRestartCount = 0 // 本轮自动接续次数（防死循环）
+let recRestartTimer = 0 // 接续定时器
+let voiceStartedAt = 0 // 本轮真正开口的时间，只在首次 onstart 记一次
+let recSeq = 0 // 识别实例自增序号
+let recLiveId = 0 // 当前有效实例的序号，旧实例的迟到事件一律丢弃
+
 // ----------------------------------------------------------------------
 // 录音上传（按住说话 → 松手 → 回放/重录 → 发送）
 // 音频交给后端转写，后端未配置 ASR 或调用失败时回退到浏览器识别结果；
@@ -321,17 +330,89 @@ const ensureMicrophone = async () => {
   }
 }
 
+// 收尾：把定稿文本和还没定稿的临时结果合并，算行为指标，再交给发送/回放链路
+const finalizeVoice = () => {
+  if (!voiceMode) return
+  voiceMode = false
+
+  // 临时结果也并进来，否则最后半句必丢（这就是「只录到一些字」的直接原因）
+  const text = (finalTranscript + interimTranscript).trim()
+  // 语速用真实录音时长做分母；识别早早结束时按识别时长算会虚高
+  const duration = Math.max(
+    1,
+    holdMode && recordStartAt
+      ? (Date.now() - recordStartAt) / 1000
+      : (Date.now() - speakStartAt) / 1000,
+  )
+  const chars = text.replace(/\s/g, '').length
+  const speed = chars ? Math.round((chars / duration) * 60) : null
+  const fillers = (text.match(/[嗯呃额唔啊]/g) || []).length
+
+  pendingVoiceMetric = {
+    think: voiceThink,
+    speed,
+    chars,
+    durationSec: Number(duration.toFixed(1)),
+    pauses: pauseCount,
+    pauseSec: Math.round(pauseMs / 1000),
+    fillers,
+    source: 'voice',
+  }
+  finalTranscript = ''
+  interimTranscript = ''
+  inputText.value = text
+  // 录音流程不自动发送：先回放确认，避免把误识别的半句话直接发出去
+  if (holdMode) {
+    holdTranscript = text
+    if (pendingAudio.value) pendingAudio.value.transcript = text
+    return
+  }
+  if (text) sendMessage()
+}
+
+// 自动接续：浏览器连续识别仍可能因长停顿/抖动自己结束，这里重建实例接着录
+const scheduleRestart = () => {
+  if (recSoftStop || !recording.value || !SpeechRecognitionCtor) return
+  if (recRestartTimer) return
+  if (recRestartCount >= 6) {
+    // 接续到头就正常收尾，已收到的文本不丢
+    finalizeVoice()
+    return
+  }
+  recRestartTimer = setTimeout(() => {
+    recRestartTimer = 0
+    if (recSoftStop || !recording.value) return
+    recRestartCount += 1
+    try {
+      recognition = createRecognition()
+      recognition.start()
+    } catch (e) {
+      // 接续失败：让用户手动点结束，已收到的文本仍然保留
+    }
+  }, 300)
+}
+
 // 每次需要时新建识别实例；一次运行失败后下次可重建，避免复用坏实例
 const createRecognition = () => {
   if (!SpeechRecognitionCtor) return null
   const rec = new SpeechRecognitionCtor()
+  // 实例令牌：自动接续会不断新建实例，旧实例可能迟到触发 onend/onerror，
+  // 没有这个令牌就会出现「重复收尾」「莫名重启」，社区里踩过的坑。
+  const selfId = (recSeq += 1)
+  recLiveId = selfId
   rec.lang = 'zh-CN'
   rec.interimResults = true
-  rec.continuous = false
+  // 录音作答走连续识别：中间停顿不再立刻收工。
+  // 纯「点击说话」路径没有结束按钮，保持单次识别，避免一直不发送。
+  rec.continuous = Boolean(recording.value)
 
   rec.onstart = () => {
+    if (selfId !== recLiveId) return
     listening.value = true
-    speakStartAt = Date.now()
+    // 自动接续会再次触发 onstart：思考时长与停顿统计只认本轮第一次开口
+    if (voiceStartedAt) return
+    voiceStartedAt = Date.now()
+    speakStartAt = voiceStartedAt
     lastResultAt = 0
     pauseCount = 0
     pauseMs = 0
@@ -343,6 +424,7 @@ const createRecognition = () => {
 
   // 最终结果与临时结果分离：临时结果只展示，不参与结束发送
   rec.onresult = (event) => {
+    if (selfId !== recLiveId) return
     // 停顿：与上一次识别结果的间隔超过 1.5 秒，记一次可感知的卡顿
     const now = Date.now()
     if (lastResultAt && now - lastResultAt > 1500) {
@@ -362,10 +444,17 @@ const createRecognition = () => {
   }
 
   rec.onerror = (event) => {
+    if (selfId !== recLiveId) return
     listening.value = false
+    const errName = (event && event.error) || ''
+    // 停顿导致的「没听到声音」和被系统打断都不算失败：录音还在就接续识别
+    if (recording.value && !recSoftStop && (errName === 'no-speech' || errName === 'aborted')) {
+      scheduleRestart()
+      return
+    }
     voiceMode = false
-    const info = ERROR_MAP[event.error] || {
-      msg: `语音识别失败：${event.error || '未知错误'}`,
+    const info = ERROR_MAP[errName] || {
+      msg: `语音识别失败：${errName || '未知错误'}`,
       fatal: false,
     }
     if (info.fatal) {
@@ -376,38 +465,15 @@ const createRecognition = () => {
   }
 
   rec.onend = () => {
+    if (selfId !== recLiveId) return
     listening.value = false
     if (!voiceMode) return
-    voiceMode = false
-
-    const text = finalTranscript.trim()
-    const duration = Math.max(1, (Date.now() - speakStartAt) / 1000)
-    const chars = text.replace(/\s/g, '').length
-    // 语速：字/分钟
-    const speed = chars ? Math.round((chars / duration) * 60) : null
-    // 填充词：只统计纯语气词，避免把「然后」「就是」这类实词误判成口头禅
-    const fillers = (text.match(/[嗯呃额唔啊]/g) || []).length
-
-    pendingVoiceMetric = {
-      think: voiceThink,
-      speed,
-      chars,
-      durationSec: Number(duration.toFixed(1)),
-      pauses: pauseCount,
-      pauseSec: Math.round(pauseMs / 1000),
-      fillers,
-      source: 'voice',
-    }
-    finalTranscript = ''
-    interimTranscript = ''
-    inputText.value = text
-    // 录音流程不自动发送：先回放确认，避免把误识别的半句话直接发出去
-    if (holdMode) {
-      holdTranscript = text
-      if (pendingAudio.value) pendingAudio.value.transcript = text
+    // 录音还没结束：是浏览器自己断的（停顿/静默/抖动），接续识别而不是收工
+    if (recording.value && !recSoftStop) {
+      scheduleRestart()
       return
     }
-    if (text) sendMessage()
+    finalizeVoice()
   }
 
   return rec
@@ -416,6 +482,13 @@ const createRecognition = () => {
 // 启动浏览器识别：语音链路与录音链路共用，作为后端转写不可用时的兜底文本源
 const startRecognition = () => {
   voiceMode = true
+  recSoftStop = false
+  recRestartCount = 0
+  voiceStartedAt = 0
+  if (recRestartTimer) {
+    clearTimeout(recRestartTimer)
+    recRestartTimer = 0
+  }
   finalTranscript = ''
   interimTranscript = ''
   inputText.value = ''
@@ -457,6 +530,7 @@ const toggleVoice = async () => {
     return
   }
   if (listening.value) {
+    recSoftStop = true
     if (recognition) recognition.stop()
     return
   }
@@ -561,7 +635,18 @@ const stopRecording = () => {
   const duration = Math.max(1, (Date.now() - recordStartAt) / 1000)
   const mr = mediaRecorder
   mediaRecorder = null
-  if (recognition) recognition.stop()
+  if (recognition) {
+    recSoftStop = true
+    if (recRestartTimer) {
+      clearTimeout(recRestartTimer)
+      recRestartTimer = 0
+    }
+    try { recognition.stop() } catch (e) { /* 已停止 */ }
+  }
+  // 兜底：实例已经 inactive 时不会再触发 onend，这里补一次收尾，避免文本丢了
+  if (voiceMode) {
+    setTimeout(() => { if (voiceMode) finalizeVoice() }, 1500)
+  }
   if (!mr || mr.state === 'inactive') return
 
   // 关麦在 onstop 里做，确保最后一段数据已经进 chunks
@@ -883,6 +968,11 @@ onUnmounted(() => {
 
   // 关麦：录音没结束就切页/退出时，麦克风必须释放，否则手机上顶栏一直留着录音标志
   armToken += 1
+  recSoftStop = true
+  if (recRestartTimer) {
+    clearTimeout(recRestartTimer)
+    recRestartTimer = 0
+  }
   clearAutoStop()
   stopTick()
   recording.value = false

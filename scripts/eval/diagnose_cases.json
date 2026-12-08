@@ -1,0 +1,62 @@
+{
+  "version": "diag-cases-v1",
+  "note": "简历诊断回归用例：只约束「应该被看出来的特征」，不锁死具体分数，避免规则微调就全红。",
+  "cases": [
+    {
+      "id": "sales-weak",
+      "position": "销售实习生",
+      "positionSkills": ["销售", "客户", "门店", "成交", "沟通", "陈列", "地推", "业绩"],
+      "resumeText": "林同学\n教育背景：阳光学院 人工智能 本科 2023-2027\n实习经历：在店里做过销售，负责接待客户，帮忙卖东西，积极参加活动。\n本人认真负责，积极主动，吃苦耐劳，有良好的沟通能力，团队精神强。",
+      "expect": { "totalMax": 55, "quantificationMax": 40, "completenessMax": 80 }
+    },
+    {
+      "id": "sales-good",
+      "position": "销售实习生",
+      "positionSkills": ["销售", "客户", "门店", "成交", "沟通", "陈列", "地推", "业绩"],
+      "resumeText": "教育背景\n阳光学院 人工智能专业 本科 2023.09-2027.06\n实习经历\n- 漳州玖宏食品有限公司 销售专员（2025.07-2025.09）：负责门店客户接待与产品讲解，月均接待客户 120 人，成交 30 单，成交率 25%。\n- 厦门通力电梯 维保实习生（2025.03-2025.06）：跟班完成 40 台电梯的月度维保，独立填写维保记录 40 份，零返工。\n项目经历\n- 校园二手交易小程序：独立完成前端页面 8 个，上线首月注册用户 260 人。\n专业技能\n- 熟悉 Excel 数据透视表，能用 SQL 做基础查询；持有电梯操作证、人工智能训练师证。\n获奖情况\n- 校级三等奖学金（2024）",
+      "expect": { "totalMin": 65, "quantificationMin": 60, "completenessMin": 80 }
+    },
+    {
+      "id": "frontend-jd-gap",
+      "position": "前端开发实习生",
+      "positionSkills": ["Vue", "JavaScript", "HTML", "CSS", "前端", "组件", "TypeScript", "React"],
+      "jd": {
+        "role": "前端开发实习生",
+        "must": ["熟悉 Vue3 组合式 API 与状态管理", "掌握 TypeScript 类型系统", "了解 Docker 与 CI/CD 流程"],
+        "nice": ["有性能优化经验"],
+        "keywords": ["Vue3", "TypeScript", "Docker", "Vite", "Git"],
+        "responsibilities": ["参与前端页面开发"]
+      },
+      "resumeText": "教育背景\n阳光学院 人工智能专业 本科\n项目经历\n- 校园二手交易小程序：用 Vue3 写页面，独立完成 8 个页面，上线首月注册用户 260 人。\n- 个人博客：用 HTML/CSS/JavaScript 实现响应式布局。\n专业技能\n- 熟悉 Vue、JavaScript、HTML、CSS、Git。",
+      "expect": { "coverageMax": 62, "coverageEvidenceContains": "Docker" }
+    },
+    {
+      "id": "empty",
+      "position": "运营实习生",
+      "positionSkills": ["运营", "活动", "数据", "文案", "社群", "用户", "增长", "公众号"],
+      "resumeText": "本人是应届生，想找运营相关工作。",
+      "expect": { "totalMax": 45, "clarityMax": 70, "completenessMax": 40 }
+    },
+    {
+      "id": "cliche",
+      "position": "行政助理",
+      "positionSkills": ["办公软件", "沟通", "会务", "行政", "采购", "组织", "协调"],
+      "resumeText": "教育背景：某大学 行政管理 本科\n实习经历：负责协助部门日常工作，认真负责，积极主动，吃苦耐劳，团队精神强，具备良好的沟通能力，熟练使用办公软件，有一定的组织协调能力。\n自我评价：本人性格开朗，工作认真，愿意学习。",
+      "expect": { "clarityMax": 75, "clicheEvidenceCountMin": 1 }
+    },
+    {
+      "id": "frontend-good",
+      "position": "前端开发实习生",
+      "positionSkills": ["Vue", "JavaScript", "HTML", "CSS", "前端", "组件", "TypeScript", "React"],
+      "jd": {
+        "role": "前端开发实习生",
+        "must": ["熟悉 Vue3 组合式 API 与状态管理", "掌握 TypeScript 类型系统", "熟悉 Git 协作流程"],
+        "nice": ["有性能优化经验"],
+        "keywords": ["Vue3", "TypeScript", "Git", "Vite"],
+        "responsibilities": ["参与前端页面开发"]
+      },
+      "resumeText": "教育背景\n阳光学院 人工智能专业 本科 2023.09-2027.06\n实习经历\n- 某科技公司 前端实习生（2025.07-2025.09）：用 Vue3 + TypeScript 重构旧版列表页，首屏加载从 3.2s 降到 1.4s，页面报错率下降 60%。\n项目经历\n- 面试有据：独立完成 Vue3 前端 6 个页面，接入 SSE 流式对话，累计服务 120 名同学，单场面试 8 轮。\n专业技能\n- 熟悉 Vue3、TypeScript、JavaScript、HTML、CSS、Git、Vite，能用 Git 做分支协作。\n获奖情况\n- 校级二等奖学金（2024）",
+      "expect": { "totalMin": 70, "coverageMin": 55 }
+    }
+  ]
+}

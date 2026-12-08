@@ -19,6 +19,7 @@ const { matchJd } = require('./jobMatcher.js')
 const { embed } = require('./embedding.js')
 const { InMemoryVectorStore } = require('./vectorStore.js')
 const { upload, extractPdfText } = require('./pdfResumeParser')
+const { diagnoseResume, buildSummaryPrompt } = require('./resumeDiagnosis')
 const llmClient = require('./llmClient')
 const embeddingClient = require('./embeddingClient')
 const semanticMatch = require('./semanticMatch')
@@ -73,7 +74,7 @@ const authLimiter = rateLimit({
 // 这里只拦「重请求」（出题 / 对话 / 报告），超出的立刻返回 429 提示，
 // 把「崩溃 503」换成「稍后再试」，前端能正常弹提示而不是白屏。
 // ======================================================================
-const HEAVY_PATHS = ['/api/interview/start', '/api/chat', '/api/chat/stream', '/api/report', '/api/match-jobs', '/api/resume/parse-pdf']
+const HEAVY_PATHS = ['/api/interview/start', '/api/chat', '/api/chat/stream', '/api/report', '/api/match-jobs', '/api/resume/parse-pdf', '/api/resume/diagnose']
 const MAX_HEAVY_ACTIVE = 2
 let heavyActive = 0
 
@@ -1523,6 +1524,88 @@ app.post('/api/match-jobs', authRequired, (req, res) => {
 
   const top = matched.sort((a, b) => b.match - a.match).slice(0, 3)
   res.json({ jobs: top, defaulted: false })
+})
+
+// ======================================================================
+// 简历诊断：四维规则打分 + 模型点评
+// 分数完全由规则计算（同一简历同一 JD 得分恒定），模型只把证据写成建议；
+// 模型未配置 / 超时 / 输出不可解析时回退模板，诊断本身不降级。
+// ======================================================================
+const extractJsonObject = (text) => {
+  const m = String(text || '').match(/\{[\s\S]*\}/)
+  if (!m) return null
+  try {
+    return JSON.parse(m[0])
+  } catch (e) {
+    return null
+  }
+}
+
+app.post('/api/resume/diagnose', authRequired, async (req, res) => {
+  const { resumeText, jd: rawJd, position } = req.body || {}
+  const resume = typeof resumeText === 'string' ? resumeText.trim() : ''
+  if (resume.length < 30) {
+    return res.status(400).json({ message: '简历内容过短，至少 30 字才能诊断' })
+  }
+  const jdText = typeof rawJd === 'string' ? rawJd.trim() : ''
+
+  // JD 走与开考完全相同的结构化路径，保证「诊断的判断标准」和「出题的判断标准」一致
+  let jd = null
+  if (jdText) {
+    try {
+      jd = await parseJd(jdText)
+    } catch (e) {
+      console.warn('[Diagnose] JD 解析失败，改用岗位技能词：', (e && e.message) || e)
+    }
+  }
+
+  const positionText = String(position || (jd && jd.role) || '').trim()
+  const job = JOBS.find(
+    (j) => positionText && (positionText.includes(j.name) || j.name.includes(positionText)),
+  )
+  const result = diagnoseResume({
+    resumeText: resume,
+    jd,
+    position: positionText,
+    positionSkills: job ? job.skills : [],
+  })
+
+  // 模型点评：只改写文案，不改分数
+  let degraded = false
+  if (llmClient.isLlmConfigured()) {
+    try {
+      const content = await llmClient.chatCompletion(buildSummaryPrompt(result), {
+        timeoutMs: 30000,
+        maxTokens: 600,
+        scene: 'resume_diagnose',
+      })
+      const obj = content ? extractJsonObject(content) : null
+      if (obj && typeof obj.summary === 'string' && obj.summary.trim()) {
+        result.summary = obj.summary.trim().slice(0, 240)
+        const advice = Array.isArray(obj.advice)
+          ? obj.advice.filter((x) => typeof x === 'string' && x.trim()).map((x) => x.trim().slice(0, 80)).slice(0, 3)
+          : []
+        if (advice.length) result.advice = advice
+      } else {
+        degraded = true
+      }
+    } catch (e) {
+      degraded = true
+      console.warn('[Diagnose] 模型点评失败，回退模板：', (e && e.message) || e)
+    }
+  } else {
+    degraded = true
+  }
+  if (!result.advice || !result.advice.length) {
+    result.advice = (result.suggestions || []).map((s) => s.text)
+  }
+
+  res.json({
+    ...result,
+    jdUsed: Boolean(jd),
+    degraded,
+    generatedAt: new Date().toISOString(),
+  })
 })
 
 // ======================================================================

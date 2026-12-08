@@ -2,7 +2,8 @@
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { showToast } from 'vant'
-import { analyzeResume, matchJobs, parsePdf } from '../utils/ai'
+import { analyzeResume, diagnoseResume, matchJobs, parsePdf } from '../utils/ai'
+import ResumeDiagnosisCard from '../components/ResumeDiagnosisCard.vue'
 
 const router = useRouter()
 
@@ -18,6 +19,26 @@ const matching = ref(false)
 const starting = ref(false)
 // 面试官人格：tech 技术面 / hr HR 面
 const persona = ref('tech')
+
+// 简历诊断（与岗位匹配并行：先看清简历问题，再决定投什么岗）
+const diagnosis = ref(null)
+const diagLoading = ref(false)
+
+const runDiagnosis = async (position) => {
+  if (!resumeText.value) return
+  diagLoading.value = true
+  try {
+    diagnosis.value = await diagnoseResume({
+      resumeText: resumeText.value,
+      position: String(position || '').trim(),
+    })
+  } catch (error) {
+    // 诊断失败不阻断主流程（匹配岗位、开始面试都能继续）
+    showToast(error.message || '简历诊断失败')
+  } finally {
+    diagLoading.value = false
+  }
+}
 
 // van-uploader 选择文件后回调
 const onFileRead = async (file) => {
@@ -38,6 +59,7 @@ const onFileRead = async (file) => {
   uploading.value = true
   jobs.value = []
   resumeText.value = ''
+  diagnosis.value = null
   try {
     const res = await parsePdf(f)
     const text = (res.text || '').trim()
@@ -69,6 +91,8 @@ const handleMatch = async () => {
     if (res.defaulted) {
       showToast('简历内容较少，已为你推荐热门岗位')
     }
+    // 匹配完成后自动诊断一次，岗位取匹配度最高的一条；不 await，避免拖慢岗位列表
+    if (jobs.value.length) runDiagnosis(jobs.value[0].name)
   } catch (error) {
     showToast(error.message || '岗位匹配失败')
   } finally {
@@ -202,6 +226,9 @@ const matchColor = (match) => {
         </van-button>
       </div>
     </div>
+
+    <!-- 简历诊断（四维规则打分 + 证据回溯） -->
+    <ResumeDiagnosisCard v-if="diagLoading || diagnosis" :result="diagnosis" :loading="diagLoading" />
 
     <!-- 空状态 -->
     <div v-if="!matching && !jobs.length && !uploading" class="empty">

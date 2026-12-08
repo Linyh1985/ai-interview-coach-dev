@@ -2,7 +2,8 @@
 import { reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { showConfirmDialog, showToast } from 'vant'
-import { analyzeResume, matchJobs, parsePdf } from '../utils/ai'
+import { analyzeResume, diagnoseResume, matchJobs, parsePdf } from '../utils/ai'
+import ResumeDiagnosisCard from '../components/ResumeDiagnosisCard.vue'
 import { getUser, logout } from '../utils/auth'
 
 const router = useRouter()
@@ -43,6 +44,10 @@ const jobs = ref([])
 const matching = ref(false)
 const showJobs = ref(false)
 const starting = ref(false)
+
+// 简历诊断（四维规则打分）：填完简历后可先诊断，再决定投什么岗、怎么改
+const diagnosis = ref(null)
+const diagLoading = ref(false)
 
 // van-uploader 选择文件后回调：抽取文字直接填进简历输入框
 const onFileRead = async (file) => {
@@ -93,6 +98,28 @@ const handleMatch = async () => {
     showToast(error.message || '岗位匹配失败')
   } finally {
     matching.value = false
+  }
+}
+
+// 简历诊断：先看清四维得分与证据，再决定是先改简历还是直接开练
+const handleDiagnose = async () => {
+  const resume = formData.resume.trim()
+  if (resume.length < 30) {
+    showToast('简历内容太短，至少 30 字才能诊断')
+    return
+  }
+  diagLoading.value = true
+  try {
+    const res = await diagnoseResume({
+      resumeText: resume,
+      jd: formData.jd.trim(),
+      position: formData.position.trim(),
+    })
+    diagnosis.value = res
+  } catch (error) {
+    showToast(error.message || '简历诊断失败')
+  } finally {
+    diagLoading.value = false
   }
 }
 
@@ -280,6 +307,17 @@ const startInterview = () => {
         <van-button block plain type="primary" class="match-btn" :loading="matching" @click="handleMatch">
           不知道投什么？按简历推荐岗位
         </van-button>
+        <van-button
+          block
+          plain
+          type="warning"
+          class="match-btn"
+          :loading="diagLoading"
+          loading-text="正在诊断..."
+          @click="handleDiagnose"
+        >
+          先诊断简历（四维打分）
+        </van-button>
       </div>
     </div>
 
@@ -305,6 +343,9 @@ const startInterview = () => {
         </van-button>
       </div>
     </div>
+
+    <!-- 简历诊断（四维规则打分 + 证据回溯） -->
+    <ResumeDiagnosisCard v-if="diagnosis || diagLoading" :result="diagnosis" :loading="diagLoading" />
 
     <!-- 已识别的 JD 要求 -->
     <div v-if="jdProfile" class="card">

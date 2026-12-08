@@ -290,6 +290,12 @@ export const matchJobs = async ({ resumeText }) => {
   return aiRequest.post('/match-jobs', { resumeText })
 }
 
+// 简历诊断：四维规则打分（完整度 / 量化成果 / 岗位覆盖 / 表达清晰度）+ 模型点评
+// 分数由后端规则计算，同一份简历同一份 JD 结果恒定；jd 传原文，后端自己结构化
+export const diagnoseResume = ({ resumeText, jd = '', position = '' }) => {
+  return aiRequest.post('/resume/diagnose', { resumeText, jd, position }, { timeout: 90000 })
+}
+
 // 历史场次列表 / 单场明细
 export const listSessions = () => aiRequest.get('/sessions')
 export const getSessionDetail = (sid) => aiRequest.get(`/sessions/${sid}`)
