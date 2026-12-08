@@ -72,7 +72,7 @@ const totalColor = computed(() => scoreColor(Number(props.result?.total) || 0))
       <div class="diag-summary">{{ result.summary }}</div>
 
       <div v-if="result.advice && result.advice.length" class="diag-advice">
-        <div class="diag-sub">优先改这三处</div>
+        <div class="diag-sub">优先改这 {{ result.advice.length }} 处</div>
         <div v-for="(a, i) in result.advice" :key="'a' + i" class="diag-advice-item">
           <span class="diag-advice-num">{{ i + 1 }}</span>
           <span class="diag-advice-text">{{ a }}</span>
@@ -158,6 +158,7 @@ const totalColor = computed(() => scoreColor(Number(props.result?.total) || 0))
 .diag-head-right {
   display: flex;
   flex-direction: column;
+  align-items: flex-start;
   gap: 6px;
 }
 

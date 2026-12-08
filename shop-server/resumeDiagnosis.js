@@ -322,7 +322,8 @@ function buildSuggestions(dimensions) {
 function fallbackSummary(d) {
   const weakest = [...d.dimensions].sort((a, b) => a.score - b.score)[0]
   const bandText = { 优秀: '整体已经达到可投水平', 良好: '基础不错，补两处就能投', 中等: '能看出经历，但表达和量化不够', 待提升: '信息量偏少，需要重写' }
-  return `${bandText[d.band]}。四维得分 ${d.dimensions.map((x) => `${x.label} ${x.score}`).join('、')}，其中「${weakest.label}」失分最多（${weakest.score} 分）。${d.suggestions[0] ? d.suggestions[0].text : ''}`
+  // 总评只说判断，不重复下方建议的具体改法（建议已在 advice 里逐条列出）
+  return `${bandText[d.band]}。四维得分 ${d.dimensions.map((x) => `${x.label} ${x.score}`).join('、')}，其中「${weakest.label}」失分最多（${weakest.score} 分）。`
 }
 
 function buildSummaryPrompt(d) {
